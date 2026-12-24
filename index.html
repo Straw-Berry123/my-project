@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>虚拟扫描电镜 · 电子散射实验台</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23181b1d'/%3E%3Cpath d='M16 3v14' stroke='%23b9c4ff' stroke-width='2.5'/%3E%3Cpath d='M16 17c-7 1-9 6-7 10 4 3 10 3 14 0 2-4 0-9-7-10z' fill='%23ffb245'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/instrument.css">
+</head>
+<body>
+<canvas id="gl" aria-hidden="true"></canvas>
+
+<div id="instrument">
+  <section id="chamber" aria-label="样品室三维视图：拖动旋转，滚轮缩放，单击样品放置电子束">
+    <svg id="leaders" aria-hidden="true"></svg>
+    <div id="labels" aria-hidden="true"></div>
+
+    <header id="nameplate">
+      <h1>虚拟扫描电镜</h1>
+      <p>样品相对镜筒放大约 10³ 倍，扫描偏转角已夸大</p>
+    </header>
+
+    <nav id="lessons" aria-label="引导实验"></nav>
+    <article id="card" hidden aria-live="polite"></article>
+
+    <div id="viewbar">
+      <div class="seg" id="views" role="group" aria-label="视角"></div>
+      <div class="seg" id="toggles" role="group" aria-label="显示选项"></div>
+    </div>
+    <div class="seg" id="tools"><button type="button" id="bAbout">模型与局限</button><button type="button" id="bSave">保存图像</button><button type="button" id="bReset">恢复初始</button></div>
+  </section>
+
+  <section id="monitor" aria-label="图像监视器">
+    <div id="keys">
+      <div class="keyset" id="modeKeys" role="radiogroup" aria-label="成像信号"></div>
+      <div class="keyset" id="scanKeys" role="radiogroup" aria-label="扫描方式"></div>
+    </div>
+    <div id="screen" tabindex="0" role="application" aria-label="模拟图像：单击或拖动放置电子束，滚轮改变视场，方向键移动光束">
+      <span class="tag left" id="tagL"></span><span class="tag right" id="tagR"></span><span class="tag low" id="tagQ"></span>
+      <div id="splitter" role="slider" tabindex="0" aria-label="SE 与 BSE 分界" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" hidden></div>
+    </div>
+    <div id="databar"></div>
+    <div id="scope"><canvas id="scopeCanvas" role="img" aria-label="当前扫描行的形貌剖面、SE 信号与 BSE 信号"></canvas></div>
+  </section>
+
+  <section id="console" aria-label="控制台">
+    <div class="bank" id="bankBeam"><h2>电子束</h2><div class="row"></div></div>
+    <div class="bank" id="bankSample"><h2>样品</h2><div class="row"></div></div>
+    <div class="bank" id="bankResult"><h2>图像质量：两个独立的量</h2><div class="row"></div></div>
+  </section>
+</div>
+
+<div id="boot" role="status">
+  <div class="boot-in">
+    <svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="54"/><circle id="bootArc" cx="60" cy="60" r="54" pathLength="100"/><path d="M60 14v44"/><path class="v" d="M60 58c-22 4-28 18-22 30 12 9 32 9 44 0 6-12 0-26-22-30z"/></svg>
+    <p id="bootMsg">正在抽真空</p>
+  </div>
+</div>
+
+<dialog id="about" aria-labelledby="aboutTitle"></dialog>
+
+<script src="js/elements.js"></script>
+<script src="js/gl.js"></script>
+<script src="js/sample.js"></script>
+<script src="js/shaders-physics.js"></script>
+<script src="js/shaders-render.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/scene.js"></script>
+<script src="js/controls.js"></script>
+<script src="js/lessons.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<title>物理核心自检</title>
+<style>body{background:#111;color:#ccc;font:13px/1.5 Consolas,monospace;margin:16px}canvas{image-rendering:pixelated;border:1px solid #333;margin:4px}pre{white-space:pre-wrap}</style>
+<pre id="log">加载中…</pre>
+<div id="out"></div>
+<canvas id="gl" width="16" height="16"></canvas>
+<script src="../js/elements.js"></script>
+<script src="../js/gl.js"></script>
+<script src="../js/sample.js"></script>
+<script src="../js/shaders-physics.js"></script>
+<script src="../js/engine.js"></script>
+<script>
+const log = (s) => { document.getElementById('log').textContent += '\n' + s; };
+window.bench = { done: false, lines: [] };
+(async () => {
+  const G = new SEM.GL(document.getElementById('gl'));
+  log(G.renderer + '  floatBlend=' + G.floatBlend);
+  let t = performance.now();
+  const e = (window.eng = new SEM.Engine(G));
+  await G.ready();
+  log(`编译 ${(performance.now() - t).toFixed(0)} ms`); t = performance.now();
+  await e.init(() => {});
+  log(`体素化 ${(performance.now() - t).toFixed(0)} ms`);
+  // 平坦样品产额，对照 Reuter 经验式与 CPU 参考实现
+  const wait = () => new Promise((r) => setTimeout(r, 4));
+  window.flat = async (Z, kv, tilt = 0, spot = 5) => {
+    e.set({ Z: [Z, 29, 79], kv, tilt, spot, region: 0 });
+    e.F = e.frameVectors(); e.resetProbe();
+    for (let i = 0; i < 10; i++) { e.frame++; e.probeStep(); while (e.rbProbe.busy) { await wait(); e.rbProbe.poll(); } }
+    return e.stats;
+  };
+  log('\n E0  Z    η(GPU)  η(Reuter)  δ(收集前)  d25-75 SE / BSE nm   BSE 90% nm  信息深度 µm  R_KO µm');
+  for (const kv of [10, 20]) for (const Z of [6, 14, 29, 47, 79]) {
+    const s = await flat(Z, kv);
+    log(`${String(kv).padStart(3)} ${String(Z).padStart(3)}   ${s.eta.toFixed(3)}   ${SEM.etaReuter(Z).toFixed(3)}      ${s.delta.toFixed(3)}      ${s.resSE.toFixed(1).padStart(7)} / ${s.resBSE.toFixed(1).padStart(7)}   ${s.rangeBSE.toFixed(0).padStart(7)}     ${s.depBSE.toFixed(3)}      ${s.R.toFixed(3)}`);
+  }
+  // 图像 + 噪声一致性：在平坦区测得的 SNR 应接近理论值
+  window.shot = async (patch, label) => {
+    e.set(patch); e.params.scan = 'fast'; e.F = e.frameVectors(); e.viewDirty = true; e.truth = null; e.budget = 2.4e5;
+    const G2 = G.gl; let t0 = performance.now(), px = 0;
+    while (!e.truth) { e.renderTruth(); await wait(); e.rbTru.poll(); }
+    e.head = { band: 0, x: 0, row: 0 }; e.refresh = e.W * e.H; e.preview = 0; e.previewing = false; const f0 = e.frames || 0;
+    while ((e.frames || 0) === f0) { e.units = 0; e.scanStep(0.016); G2.finish(); await wait(); }
+    const ms = performance.now() - t0;
+    let data; while (e.rbImg.busy) { await wait(); e.rbImg.poll(); }
+    e.rbImg.request(e.img, (d) => { data = d[0].slice(); }); while (!data) { await wait(); e.rbImg.poll(); }
+    for (const ch of [0, 1]) {
+      const c = document.createElement('canvas'); c.width = e.W; c.height = e.H; const x = c.getContext('2d'), im = x.createImageData(e.W, e.H);
+      const v = []; for (let i = 0; i < data.length; i += 4 * 17) v.push(data[i + ch]); v.sort((a, b) => a - b);
+      const lo = v[Math.floor(v.length * .01)], hi = v[Math.floor(v.length * .985)];
+      for (let y = 0; y < e.H; y++) for (let X = 0; X < e.W; X++) { const s = ((e.H - 1 - y) * e.W + X) * 4, d = (y * e.W + X) * 4, g = 255 * (data[s + ch] - lo) / (hi - lo); im.data[d] = im.data[d + 1] = im.data[d + 2] = g; im.data[d + 3] = 255; }
+      x.putImageData(im, 0, 0); document.getElementById('out').append(c);
+    }
+    const s = await flat(e.params.Z[0], e.params.kv, e.params.tilt, e.params.spot);
+    let m = [0, 0], q = [0, 0], n = 0;
+    for (let y = 0; y < 14; y++) for (let X = 0; X < 26; X++) { const i = ((e.H - 1 - (212 + y)) * e.W + 232 + X) * 4; n++; for (const c of [0, 1]) { m[c] += data[i + c]; q[c] += data[i + c] ** 2; } }
+    const snr = [0, 1].map((c) => { const a = m[c] / n; return a / Math.sqrt(q[c] / n - a * a); });
+    log(`${label}: ${ms.toFixed(0)} ms, N=${e.dose}/px, ${(e.W * e.H * e.dose / ms / 1000).toFixed(2)} M电子/s | SNR 图像实测 SE ${snr[0].toFixed(2)} BSE ${snr[1].toFixed(2)} | 统计理论 SE ${s.snrSE.toFixed(2)} BSE ${s.snrBSE.toFixed(2)}`);
+  };
+  await shot({ Z: [14, 29, 79], kv: 10, spot: 40, dwell: 3, tilt: 0 }, '10 kV');
+  await shot({ kv: 25, spot: 40, dwell: 1, tilt: 0 }, '25 kV');
+  log('完成'); window.bench.done = true;
+})().catch((err) => log('错误: ' + (err.stack || err)));
+</script>
+</html>
