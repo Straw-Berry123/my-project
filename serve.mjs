@@ -13,7 +13,10 @@ createServer(async (req, res) => {
     let path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^[\\/]+/, '');
     let file = join(root, path || 'index.html');
     if (!file.startsWith(root.endsWith(sep) ? root : root + sep) || path.split(/[\\/]/).some((s) => s.startsWith('.'))) throw new Error('forbidden');
-    if ((await stat(file)).isDirectory()) file = join(file, 'index.html');
+    if ((await stat(file)).isDirectory()) {
+      if (path && !/[\\/]$/.test(path)) { res.writeHead(302, { location: '/' + path.split(/[\\/]/).map(encodeURIComponent).join('/') + '/' }); return res.end(); } // 目录补斜杠，相对路径才正确
+      file = join(file, 'index.html');
+    }
     const body = await readFile(file);
     res.writeHead(200, { 'content-type': (types[extname(file)] || 'application/octet-stream') + '; charset=utf-8', 'cache-control': 'no-store' });
     res.end(body);
