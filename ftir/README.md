@@ -4,11 +4,13 @@
 
 **这是模拟，不是实验数据。** 适合预判峰位、比较附件、设计实验和教学，不能代替实测谱用于鉴定、定量或论文配图。导出的文件和图像都带有“模拟”标记。
 
+[在线打开](https://straw-berry123.github.io/my-project/ftir/) · [打开教程目录](https://straw-berry123.github.io/my-project/ftir/#course) · [返回总目录](../README.md)
+
 ## 运行
 
-双击 `ftir/index.html`，用桌面版 Chrome 或 Edge 打开即可。不联网，无需安装依赖。浏览器需支持 WebGL2 并开启硬件加速。
+在线版直接点上面的链接。离线使用时下载整个仓库，双击 `ftir/index.html`。请用桌面版 Chrome 或 Edge，浏览器需支持 WebGL2 并开启硬件加速。
 
-页面会用到上一级的 `css/` 与 `js/`，请保留整个仓库，不要单独拷走 `ftir` 文件夹。
+页面会用到上一级的 `shared/`，请保留整个仓库，不要单独拷走 `ftir` 文件夹。
 
 也可以在仓库根目录运行 `node serve.mjs`，然后打开 http://localhost:5173/ftir/ 。
 
@@ -46,7 +48,7 @@
 | 四、试样的制备 | 3 | 气体与液体、KBr 压片、薄膜 |
 | 五、反射法与表面红外 | 5 | ATR 深度、接触压力、漫反射、三种测法对比、单分子层 |
 
-每讲约五分钟：先提一个问题，在仪器上演示三四步，然后由你动手完成一个任务，最后做一道题并看小结。任务由程序判断是否做到，答过题的讲次在目录里标为“已学”，记录只存在本机浏览器中。
+每讲约五分钟：先提一个问题，在仪器上演示三四步，然后由你动手完成一个任务，最后做一道题并看小结。任务由程序判断是否做到，答过题的讲次在目录里标为“已学”，记录只存在本机浏览器中。在网址后加讲次可以直达，例如 `ftir/#2.3`。
 
 第一至第四单元的顺序参照朱明华、胡坪《仪器分析（第四版）》（高等教育出版社）第 10 章“红外吸收光谱分析”；第五单元参照 David Harvey 的开放教材 [Instrumental Analysis](https://chem.libretexts.org/Bookshelves/Analytical_Chemistry/Instrumental_Analysis_(LibreTexts)/17%3A_Applications_of_Infrared_Spectrometry) 17.2 节。只借用章节编排，讲解、例子和数值均为自撰，与两本教材的作者和出版社无关。
 

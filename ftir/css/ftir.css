@@ -1,4 +1,4 @@
-/* 傅里叶红外的专用样式；面板、按键、旋钮、表头沿用 ../css/instrument.css */
+/* 傅里叶红外的专用样式；面板、按键、旋钮、表头沿用 ../shared/css/instrument.css */
 :root { --deck: 15.4rem; --col: 46rem; --ir: #ff9a4a; }
 .ftir #chamber :focus-visible, .ftir #screen :focus-visible { outline-color: #ffc79a; }
 .ftir .seg button[aria-pressed="true"] { background: rgba(255,154,74,.24); }

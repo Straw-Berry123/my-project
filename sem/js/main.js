@@ -268,6 +268,7 @@
       addEventListener('click', (e) => { if (e.detail) e.target.closest('#instrument button')?.blur(); }); // 鼠标点过的按钮不占用空格键
       canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); $('boot').classList.remove('done'); msg.textContent = '显卡连接中断，请刷新页面'; });
       prog(1, '电子束就绪'); t0 = last = performance.now(); requestAnimationFrame(frame); setTimeout(() => $('boot').classList.add('done'), 350);
+      const jump = () => { const i = +location.hash.slice(1) - 1; if (SEM.lessons[i]) go(i, 0); }; jump(); addEventListener('hashchange', jump); // 直达链接：#1 至 #5 打开对应的引导实验
       window.sem = { G, E, R, ui, apply, setView, go, endLesson, park, parkAtSample, layout,
         // 测试用：不依赖显示刷新，按 60 Hz 的虚拟时钟推进 n 帧
         async run(n) { window.semHold = true; for (let i = 0; i < n; i++) { advance(last + 16.7); if (i % 3 === 2) await new Promise((r) => setTimeout(r)); } window.semHold = false; }, };

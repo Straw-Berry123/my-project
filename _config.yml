@@ -1,0 +1,7 @@
+# GitHub Pages：把 README.md 渲染为网站首页
+title: 虚拟仪器分析实验室
+description: 面向材料化学研究生的在线仪器模拟与微课
+lang: zh-CN
+theme: jekyll-theme-primer
+include: [sem/README.md, ftir/README.md]
+exclude: [serve.mjs]

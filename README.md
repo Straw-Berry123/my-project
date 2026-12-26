@@ -1,93 +1,86 @@
-# 虚拟扫描电镜
+# 虚拟仪器分析实验室
 
-面向材料化学研究生的交互式虚拟 SEM。转动旋钮，同时看到三件事：电子在样品里怎么走，信号从多大范围出来，图像因此变成什么样。
+面向材料化学研究生的在线仪器模拟与微课。点开就能操作：转动旋钮、更换样品，看信号怎样产生，谱图和图像为什么会变成那样。
 
-**这是教学模拟，不是实验数据。** 图像、分辨率和信噪比只能用来理解趋势，不能用于定量或论文配图。
+**[网站首页](https://straw-berry123.github.io/my-project/)** · [虚拟扫描电镜](https://straw-berry123.github.io/my-project/sem/) · [虚拟傅里叶红外](https://straw-berry123.github.io/my-project/ftir/) · [红外微课](https://straw-berry123.github.io/my-project/ftir/#course)
 
-同一仓库里还有[虚拟傅里叶红外](ftir/README.md)，打开 `ftir/index.html` 即可使用。
+> 请用电脑上的 Chrome 或 Edge 打开。所有图像和谱图都是模拟结果，不是实验数据，不能用于鉴定、定量或论文配图。
 
-## 运行
+| 虚拟扫描电镜 | 虚拟傅里叶红外 |
+| :---: | :---: |
+| [![虚拟扫描电镜界面](images/sem.jpg)](https://straw-berry123.github.io/my-project/sem/) | [![虚拟傅里叶红外界面](images/ftir.jpg)](https://straw-berry123.github.io/my-project/ftir/) |
+| 看电子在样品里怎么走，图像怎样形成 | 换样品、换附件，得到对应的模拟谱图 |
+| **[点击打开](https://straw-berry123.github.io/my-project/sem/)** | **[点击打开](https://straw-berry123.github.io/my-project/ftir/)** |
 
-双击 `index.html`，用桌面版 Chrome 或 Edge 打开即可。不联网，无需安装依赖。浏览器需支持 WebGL2 并开启硬件加速。
+## 目录
 
-也可以用本地服务器（需要 Node.js）：
-
-```
-node serve.mjs
-```
-
-然后打开 http://localhost:5173 。
-
-## 操作
-
-| 位置 | 操作 |
-| --- | --- |
-| 样品室 | 拖动旋转，滚轮缩放，按住 Shift 拖动平移，单击样品放置电子束 |
-| 监视器 | 单击或拖动放置电子束，滚轮改变视场，方向键移动光束 |
-| 旋钮 | 拖动、滚轮或方向键调节，按住 Shift 拖动微调，双击复位 |
-| 键盘 | 空格在扫描与定点之间切换；1、2、3 切换 SE、BSE、对照 |
-
-- **扫描方式**：逐点（看清每一行）、慢扫、快扫、定点。
-- **束流开关**：打开时束流随束斑变化（I ∝ d²），与真实仪器的取舍一致；关闭时束流固定，可单独观察束斑或电子数的影响。
-- **原子序数**：先选物相 A、B 或 C，再转旋钮，可在 38 种元素中切换。
-- 改变参数后，先用低剂量快速预扫，再按设定剂量重扫，进度显示在图像左下角。
-
-左上角有五个引导实验：棱边效应、SE 与 BSE、电压与深度、分辨率与信噪比、样品倾斜。
-
-## 图像是怎么算出来的
-
-每个像素都由显卡追踪一批电子，电子数 N = I·τ/e，上限 1500。图像没有套用噪声或模糊滤镜：
-
-- 噪声来自电子计数的统计涨落；
-- 模糊来自束斑和电子在样品中的散射；
-- 三维径迹、图像和两块指针表共用同一段物理代码。
-
-| 部分 | 模型 |
-| --- | --- |
-| 弹性散射 | 屏蔽卢瑟福截面，多次小角散射合并为一步，输运平均自由程不变 |
-| 能量损失 | Joy–Luo 修正的 Bethe 公式，连续慢化 |
-| SE 逃逸 | 沿径迹产生，逃逸概率 ½·exp(−d/λ) |
-| 计数 | 入射电子与 SE 服从泊松统计 |
-
-**两块指针表是两个独立的量。** 空间分辨率取信号出射位置横向分布的 25%–75% 宽度；信噪比取单像素平均信号除以涨落。两者都在平坦的所选物相上统计。
-
-### 主要局限
-
-- SE 的逃逸深度和产生能耗是平滑近似，只保证量级合理；飞向探测器的弧线是示意。
-- 未计荷电、污染、漂移、晶体取向衬度、像差、衍射和景深。
-- 束流系数是假定值；几何体素约 50 nm，更细的形貌会被磨圆。
-- 背散射系数整体偏高，见下表。
-
-## 自检
-
-| 命令或页面 | 内容 |
-| --- | --- |
-| `node tests/mc-reference.cjs` | CPU 参考程序：逐次散射与合并步长两种算法对照 |
-| `/tests/bench.html` | 显卡版产额，以及图像实测信噪比与统计理论对照 |
-| `/tests/profile.js` | 在控制台载入后运行 `await semProfile()`，查看各着色器耗时 |
-
-背散射系数 η（10 kV，垂直入射）：
-
-| 元素 | 本模拟 | Reuter 经验式 |
+| 栏目 | 现有内容 | 状态 |
 | --- | --- | --- |
-| C | 0.084 | 0.064 |
-| Si | 0.193 | 0.164 |
-| Cu | 0.336 | 0.302 |
-| Ag | 0.432 | 0.402 |
-| Au | 0.510 | 0.487 |
+| [一、虚拟仪器](#一虚拟仪器) | 扫描电镜、傅里叶红外 | 可以使用，持续完善 |
+| [二、微课](#二微课) | 红外吸收光谱 22 讲，扫描电镜引导实验 5 个 | 可以使用，持续完善 |
+| [三、标准方法](#三标准方法) | 暂无 | 计划中 |
+| [四、学习资料](#四学习资料) | 暂无 | 计划中 |
 
-图像实测信噪比与统计理论相差约 4%–10%（10 kV 和 25 kV，SE 与 BSE）。
+### 一、虚拟仪器
 
-在 AMD Radeon 集成显卡上，1440×900 和 1920×1080 窗口均约 60 fps。
+| 仪器 | 能做什么 | 打开 | 说明 |
+| --- | --- | --- | --- |
+| 扫描电镜（SEM） | 调节加速电压、束斑、驻留时间、倾角和元素，对照 SE 与 BSE 图像 | [在线使用](https://straw-berry123.github.io/my-project/sem/) | [模型、精度与局限](sem/README.md) |
+| 傅里叶红外（FTIR） | 六种附件、113 种材料；也可由 SMILES 估算谱图，或导入自己的实测谱 | [在线使用](https://straw-berry123.github.io/my-project/ftir/) | [模型、数据来源与局限](ftir/README.md) |
 
-## 文件
+### 二、微课
 
-| 文件 | 内容 |
+点讲次可直接打开对应内容。
+
+**红外吸收光谱**：每讲约五分钟，依次是提问、演示、动手、自测。
+
+| 单元 | 讲次 |
 | --- | --- |
-| `js/elements.js` | 元素表与材料常数 |
-| `js/sample.js` | 样品几何 |
-| `js/shaders-physics.js` | 电子追踪着色器 |
-| `js/engine.js` | 扫描、成像与统计 |
-| `js/shaders-render.js`、`js/scene.js` | 三维渲染 |
-| `js/controls.js`、`js/main.js` | 控件与交互 |
-| `js/lessons.js` | 引导实验与“模型与局限” |
+| 1. 红外吸收的基本原理 | [1.1 读懂一张红外谱图](https://straw-berry123.github.io/my-project/ftir/#1.1)<br>[1.2 什么样的振动能吸收红外光](https://straw-berry123.github.io/my-project/ftir/#1.2)<br>[1.3 键越强、原子越轻，波数越高](https://straw-berry123.github.io/my-project/ftir/#1.3)<br>[1.4 振动有几种，峰有几个](https://straw-berry123.github.io/my-project/ftir/#1.4)<br>[1.5 峰为什么有强有弱](https://straw-berry123.github.io/my-project/ftir/#1.5) |
+| 2. 从谱图读出结构 | [2.1 官能团区与指纹区](https://straw-berry123.github.io/my-project/ftir/#2.1)<br>[2.2 峰位为什么会移动](https://straw-berry123.github.io/my-project/ftir/#2.2)<br>[2.3 解一张未知谱](https://straw-berry123.github.io/my-project/ftir/#2.3)<br>[2.4 用朗伯–比尔定律定量](https://straw-berry123.github.io/my-project/ftir/#2.4) |
+| 3. 傅里叶变换红外光谱仪 | [3.1 一束光走完全程](https://straw-berry123.github.io/my-project/ftir/#3.1)<br>[3.2 干涉图怎样变成谱图](https://straw-berry123.github.io/my-project/ftir/#3.2)<br>[3.3 分辨率的代价](https://straw-berry123.github.io/my-project/ftir/#3.3)<br>[3.4 怎样压低噪声](https://straw-berry123.github.io/my-project/ftir/#3.4)<br>[3.5 背景与吹扫](https://straw-berry123.github.io/my-project/ftir/#3.5) |
+| 4. 试样的制备 | [4.1 气体与液体：选对池子](https://straw-berry123.github.io/my-project/ftir/#4.1)<br>[4.2 KBr 压片：磨得够细吗](https://straw-berry123.github.io/my-project/ftir/#4.2)<br>[4.3 薄膜：从条纹读出膜厚](https://straw-berry123.github.io/my-project/ftir/#4.3) |
+| 5. 反射法与表面红外 | [5.1 ATR 能看多深](https://straw-berry123.github.io/my-project/ftir/#5.1)<br>[5.2 压不紧，峰就矮](https://straw-berry123.github.io/my-project/ftir/#5.2)<br>[5.3 漫反射：从粉末里返回的光](https://straw-berry123.github.io/my-project/ftir/#5.3)<br>[5.4 同一物质，三种测法](https://straw-berry123.github.io/my-project/ftir/#5.4)<br>[5.5 金属表面的单分子层](https://straw-berry123.github.io/my-project/ftir/#5.5) |
+
+**扫描电镜引导实验**
+
+1. [棱边为什么发亮](https://straw-berry123.github.io/my-project/sem/#1)
+2. [同一束电子，两种图像](https://straw-berry123.github.io/my-project/sem/#2)
+3. [电压越高，看得越深](https://straw-berry123.github.io/my-project/sem/#3)
+4. [清晰不等于干净](https://straw-berry123.github.io/my-project/sem/#4)
+5. [倾斜样品](https://straw-berry123.github.io/my-project/sem/#5)
+
+### 三、标准方法
+
+计划收录制样、测试条件和数据处理的规范步骤，暂无内容。
+
+### 四、学习资料
+
+计划收录教材章节索引、公开数据库和参考文献，暂无内容。
+
+## 离线使用
+
+在 GitHub 页面点 Code → Download ZIP，解压后双击 `sem/index.html` 或 `ftir/index.html`。不需要安装软件，也不需要联网。
+
+请保留整个文件夹，两个仪器都要用到 `shared/` 里的文件。
+
+## 仓库结构
+
+| 位置 | 内容 |
+| --- | --- |
+| `README.md` | 总目录，同时是网站首页 |
+| `sem/` | 虚拟扫描电镜 |
+| `ftir/` | 虚拟傅里叶红外与微课 |
+| `shared/` | 两个仪器共用的样式、控件和渲染代码 |
+| `images/` | 本页用到的图片 |
+| `serve.mjs` | 本地预览：运行 `node serve.mjs` |
+
+### 添加新内容
+
+- **新仪器**：新建一个文件夹，放入 `index.html` 和 `README.md`，再到“一、虚拟仪器”加一行。
+- **红外微课**：写进 `ftir/js/course.js`，教程目录会自动更新，再到“二、微课”加上链接。
+- **标准方法与学习资料**：每份写成一个 Markdown 文件，放进 `methods/` 或 `resources/`，再到对应栏目加一行。推送后会自动变成网页。
+
+## 来源
+
+红外微课的章节顺序参照朱明华、胡坪《仪器分析（第四版）》和 David Harvey 的开放教材 [Instrumental Analysis](https://chem.libretexts.org/Bookshelves/Analytical_Chemistry/Instrumental_Analysis_(LibreTexts))，讲解、例子和数值均为自撰，与两本教材的作者和出版社无关。红外光学常数主要来自 [refractiveindex.info](https://refractiveindex.info)（CC0），各材料的可信程度见[虚拟红外说明](ftir/README.md)。
