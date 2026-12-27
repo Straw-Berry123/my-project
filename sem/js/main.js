@@ -18,9 +18,9 @@
     dpr = Math.min(window.devicePixelRatio || 1, 2);
     const oy = stack ? scrollY : 0, box = (e) => { const b = e.getBoundingClientRect(); return { x: b.left, y: b.top + oy, w: b.width, h: b.height }; };
     rect = box($('chamber')); mon = box($('screen'));
-    const ch = stack ? mon.y + mon.h + 4 : h;
-    canvas.style.width = w + 'px'; canvas.style.height = ch + 'px';
-    const W = Math.round(w * dpr), H = Math.round(ch * dpr);
+    const ch = stack ? mon.y + mon.h + 4 : h, cw = stack ? root.clientWidth : w; // 竖向滚动条不算进画布宽度
+    canvas.style.width = cw + 'px'; canvas.style.height = ch + 'px';
+    const W = Math.round(cw * dpr), H = Math.round(ch * dpr);
     if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
   }
 

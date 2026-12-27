@@ -32,7 +32,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 :focus-visible { outline: 2px solid #3d55ff; outline-offset: 2px; border-radius: 3px; }
 #chamber :focus-visible, #screen:focus-visible, #splitter:focus-visible { outline-color: var(--ebeam); }
 
-#gl { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; }
+#gl { position: fixed; inset: 0; width: 100%; height: 100vh; pointer-events: none; }
 #instrument { position: fixed; inset: 0; display: grid; grid-template: minmax(0, 1fr) var(--deck) / minmax(0, 1fr) var(--col); }
 
 /* ---------- 样品室视窗 ---------- */
@@ -112,6 +112,9 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   background: #eef0ee url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9.5 8 5.5 12l4 4M14.5 8l4 4-4 4' fill='none' stroke='%231f2426' stroke-width='2'/%3E%3C/svg%3E") center/1.2rem; box-shadow: 0 .1rem .4rem rgba(0,0,0,.7); }
 
 #databar { position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between; margin: .5rem -.5rem 0; padding: .3rem .6rem; background: #000; color: #e9ebe9; font-size: .75rem; line-height: 1.4; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* 窗口较小时：按键收窄，数据栏换行，不让“模拟图像”提示被裁掉 */
+body:not(.ftir) #keys { gap: .4rem; } body:not(.ftir) #keys .keyset { min-width: 0; } body:not(.ftir) #keys .keyset button { width: 3.35rem; min-width: max-content; }
+body:not(.ftir) #databar { flex-wrap: wrap; gap: 0 .8rem; }
 #databar .bar { display: inline-block; height: .42rem; border: 1px solid #e9ebe9; border-top: 0; vertical-align: .04rem; }
 #databar .sim { color: #ffd98a; }
 #databar .z { display: inline-flex; align-items: center; gap: .1rem; }

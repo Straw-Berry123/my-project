@@ -23,10 +23,10 @@
 
 ### 一、虚拟仪器
 
-| 仪器 | 能做什么 | 打开 | 说明 |
+| 仪器 | 能做什么 | 在线使用 | 说明 |
 | --- | --- | --- | --- |
-| 扫描电镜（SEM） | 调节加速电压、束斑、驻留时间、倾角和元素，对照 SE 与 BSE 图像 | [在线使用](https://straw-berry123.github.io/my-project/sem/) | [模型、精度与局限](sem/README.md) |
-| 傅里叶红外（FTIR） | 六种附件、113 种材料；也可由 SMILES 估算谱图，或导入自己的实测谱 | [在线使用](https://straw-berry123.github.io/my-project/ftir/) | [模型、数据来源与局限](ftir/README.md) |
+| 扫描电镜（SEM） | 调节加速电压、束斑、驻留时间、倾角和元素，对照 SE 与 BSE 图像 | [打开](https://straw-berry123.github.io/my-project/sem/) | [模型、精度与局限](sem/README.md) |
+| 傅里叶红外（FTIR） | 六种附件、113 种材料；也可由 SMILES 估算谱图，或导入自己的实测谱 | [打开](https://straw-berry123.github.io/my-project/ftir/) | [模型、数据来源与局限](ftir/README.md) |
 
 ### 二、微课
 
