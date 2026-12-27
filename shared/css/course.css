@@ -1,0 +1,39 @@
+/* 教程：入口、讲解卡、目录，各仪器共用。强调色用 --accent 系列覆盖，讲解卡离底边的距离用 --card-b */
+:root { --accent: var(--ebeam); --accent-hi: #d3daff; --accent-ink: #14172a; --accent-deep: #4350b8; --accent-dark: #35409a; --accent-bg: rgba(185,196,255,.24); --card-b: 1.5rem; }
+#chamber::after { width: 22rem; height: 11rem; }
+#bCourse { position: absolute; left: 1.6rem; top: 5.35rem; display: inline-flex; align-items: center; gap: .5rem; padding: .36rem .8rem .36rem .65rem; border-radius: .35rem; font-size: .82rem; color: var(--glass-text); background: rgba(14,16,18,.72); box-shadow: 0 0 0 1px rgba(255,255,255,.10); transition: background .15s; }
+#bCourse svg { width: 1.1rem; height: .9rem; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linejoin: round; }
+#bCourse:hover { background: rgba(40,44,47,.9); color: #fff; } #bCourse[aria-pressed="true"] { color: #fff; background: var(--accent-bg); }
+
+#card { position: absolute; left: 1.6rem; bottom: var(--card-b); width: min(26rem, calc(100% - 3.2rem)); max-height: calc(100% - 7.7rem - var(--card-b)); overflow-y: auto; scrollbar-width: thin; scrollbar-color: #4a5256 transparent; padding: .55rem 1.2rem .8rem; cursor: default;
+  background: rgba(17,19,21,.93); border-radius: .5rem; box-shadow: 0 0 0 1px rgba(255,255,255,.10), 0 1rem 3rem rgba(0,0,0,.6); }
+#card .hd { display: flex; justify-content: space-between; align-items: center; margin: 0 -.5rem .45rem; font-size: .75rem; } #card .hd button { padding: .2rem .5rem; border-radius: .25rem; color: var(--glass-text-2); } #card .hd button:hover { color: #fff; background: rgba(255,255,255,.08); }
+#card h3 { font-size: 1.05rem; font-weight: 600; line-height: 1.35; }
+#card p { margin-top: .45rem; font-size: .875rem; line-height: 1.7; color: #cdd4d7; text-wrap: pretty; }
+#card p em, #card .res em { font-style: normal; color: #fff; }
+#card .se { color: var(--se); } #card .bse { color: var(--bse); } #card .eb { color: var(--ebeam); }
+#card .fx { margin-top: .75rem; padding: .7rem .9rem; border-radius: .35rem; background: rgba(255,255,255,.05); text-align: center; font-family: "Cambria Math", Cambria, "Times New Roman", "Noto Serif SC", SimSun, serif; font-size: 1.05rem; color: #fff; line-height: 1.5; }
+#card .fx small { display: block; margin-top: .3rem; font-family: var(--font); font-size: .75rem; color: var(--glass-text-2); } #card .fx .gap { display: inline-block; width: 1.8rem; }
+.fr { display: inline-flex; flex-direction: column; vertical-align: middle; text-align: center; line-height: 1.25; font-size: .92em; } .fr > span + span { border-top: 1px solid currentColor; } .fr > span { padding: 0 .25em .05em; }
+.sq { display: inline-flex; align-items: center; } .sq > span { border-top: 1px solid currentColor; padding: .1em .15em 0; margin-left: -.05em; }
+#card .opts { display: grid; gap: .22rem; margin-top: .6rem; } #card .opts button { display: flex; gap: .7rem; text-align: left; padding: .28rem .75rem; border-radius: .3rem; font-size: .875rem; color: #dfe4e6; background: rgba(255,255,255,.06); }
+#card .opts span { color: var(--glass-text-2); } #card .opts button:hover:enabled { background: rgba(255,255,255,.13); } #card .opts button:disabled { cursor: default; opacity: .6; } #card .opts .yes:disabled { opacity: 1; background: rgba(69,230,189,.2); color: #fff; } #card .opts .no:disabled { opacity: 1; background: rgba(255,110,90,.2); }
+#card .res:empty { display: none; } #card p.res { padding: .5rem .75rem; border-radius: .3rem; background: rgba(69,230,189,.14); color: #dff7ef; }
+#card h4 { margin-top: .6rem; font-size: .82rem; font-weight: 600; color: #fff; } #card ul { margin-top: .2rem; padding-left: 1.1em; font-size: .85rem; line-height: 1.55; color: #cdd4d7; }
+#card footer { display: flex; align-items: center; gap: .35rem; position: sticky; bottom: -.8rem; margin: .5rem -1.2rem -.8rem; padding: .35rem 1.2rem .8rem; background: #111315; }
+#card .dots { display: flex; gap: .22rem; margin-right: .3rem; } #card .dots i { width: .75rem; height: .18rem; border-radius: 1px; background: rgba(255,255,255,.2); } #card .kind { margin-right: auto; font-size: .75rem; color: var(--glass-text-2); }
+#card footer button { padding: .35rem .85rem; border-radius: .3rem; font-size: .82rem; color: var(--glass-text); } #card footer button:hover { background: rgba(255,255,255,.1); }
+#card .dots i.on, #card footer .go { background: var(--accent); } #card footer .go { color: var(--accent-ink); font-weight: 600; } #card footer .go:hover { background: var(--accent-hi); }
+#card.task:not(.ok) footer .go { background: none; color: var(--glass-text); font-weight: 400; } #card.task:not(.ok) footer .go:hover { background: rgba(255,255,255,.1); }
+
+#course { color-scheme: light; width: min(66rem, 95vw); } #course[open] { display: flex; flex-direction: column; }
+#course header { display: flex; align-items: center; gap: .7rem; padding: 1.3rem 1.7rem 1rem; border-bottom: 1px solid #c3c7c3; } #course header > div { margin-right: auto; }
+#course h2 { font-size: 1.35rem; font-weight: 600; line-height: 1.3; } #course header p { margin-top: .15rem; color: var(--ink-2); }
+#course header button { flex: none; padding: .45rem 1.1rem; border-radius: .3rem; background: var(--bakelite); color: #fff; } #course header .go { background: var(--accent-deep); font-weight: 600; } #course header .go:hover { background: var(--accent-dark); }
+#course .toc { overflow: auto; padding: .4rem 1.7rem 1rem; columns: 2; column-gap: 2.6rem; } #course section { break-inside: avoid; padding-top: .9rem; }
+#course h3 { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; font-size: 1rem; font-weight: 600; } #course h3 small { font-size: .78rem; font-weight: 400; color: var(--ink-2); white-space: nowrap; }
+#course ol { list-style: none; padding: 0; margin-top: .2rem; } #course li button { display: flex; align-items: baseline; width: calc(100% + 1rem); margin: 0 -.5rem; padding: .34rem .5rem; border-radius: .3rem; text-align: left; font-size: .92rem; } #course li button:hover { background: #dfe2dc; }
+#course li span { flex: none; width: 2.2rem; color: var(--ink-2); font-variant-numeric: tabular-nums; } #course li b { font-weight: 400; } #course li i { flex: 1; min-width: 1rem; margin: 0 .5rem; border-bottom: 1px dotted #8d938f; } #course li em { font-style: normal; font-size: .8rem; color: var(--ink-2); } #course li .done em { color: #04705a; font-weight: 600; }
+#course footer { padding: .8rem 1.7rem 1.1rem; border-top: 1px solid #c3c7c3; font-size: .78rem; line-height: 1.65; color: var(--ink-2); } #course footer a { color: var(--accent-dark); }
+
+.stack #bCourse { top: 3.6rem; left: 1rem; } .stack #card { left: 1rem; bottom: 6.4rem; width: calc(100% - 2rem); max-height: calc(100% - 12.6rem); } .stack #course .toc { columns: 1; } .stack #course header { flex-wrap: wrap; }

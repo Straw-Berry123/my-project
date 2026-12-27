@@ -4,7 +4,7 @@
 
 **这是模拟，不是实验数据。** 适合预判峰位、比较附件、设计实验和教学，不能代替实测谱用于鉴定、定量或论文配图。导出的文件和图像都带有“模拟”标记。
 
-[在线打开](https://straw-berry123.github.io/my-project/ftir/) · [打开教程目录](https://straw-berry123.github.io/my-project/ftir/#course) · [返回总目录](../README.md)
+[在线打开](https://straw-berry123.github.io/virtual-instrument-lab/ftir/) · [打开教程目录](https://straw-berry123.github.io/virtual-instrument-lab/ftir/#course) · [返回总目录](../README.md)
 
 ## 运行
 

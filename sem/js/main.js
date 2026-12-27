@@ -1,4 +1,4 @@
-/* 装配：布局、控制台、监视器交互、引导实验与主循环。 */
+/* 装配：布局、控制台、监视器交互、教程与主循环。 */
 (function () {
   const SEM = window.SEM, { Knob, Meter, Scope, radioKeys, el, clamp, V } = SEM;
   const $ = (id) => document.getElementById(id);
@@ -59,7 +59,7 @@
     ui.snr = new Meter({ title: '信噪比', unit: '单像素，平坦区', left: 0.5, right: 50, zone: 5, zoneLabel: '难以辨认', ticks: [[0.5, '0.5'], [1, '1'], [2, '2'], [3], [5, '5'], [10, '10'], [20, '20'], [30], [50, '50']] });
     res.append(ui.res.root, ui.snr.root);
     $('bAbout').onclick = openAbout; $('bSave').onclick = saveImage;
-    $('bReset').onclick = () => { endLesson(); apply({ kv: 10, spot: 40, tilt: 0, dwell: 3, couple: true, Z: [14, 29, 79], region: 0, fov: 9.6, cx: 0, cz: 0, mode: 'SE', scan: 'slow' }, { animate: 0.7 }); setView('chamber'); };
+    $('bReset').onclick = () => { course.end(); apply({ kv: 10, spot: 40, tilt: 0, dwell: 3, couple: true, Z: [14, 29, 79], region: 0, fov: 9.6, cx: 0, cz: 0, mode: 'SE', scan: 'slow' }, { animate: 0.7 }); setView('chamber'); };
   }
 
   function buildMonitor() {
@@ -131,21 +131,25 @@
     if (best >= 0) park(best % E.W, E.H - 1 - Math.floor(best / E.W));
   }
 
-  /* ---------- 引导实验 ---------- */
-  function buildLessons() {
-    SEM.lessons.forEach((L, i) => { const b = el('button', '', `<i></i>${L.name}`); b.type = 'button'; b.setAttribute('aria-pressed', 'false'); b.onclick = () => (lesson && lesson.i === i ? endLesson() : go(i, 0)); $('lessons').append(b); });
-    $('card').addEventListener('click', (e) => { const a = e.target.dataset.a; if (a === 'next') { const n = SEM.lessons[lesson.i].steps.length; lesson.s + 1 < n ? go(lesson.i, lesson.s + 1) : endLesson(); } else if (a === 'prev') go(lesson.i, lesson.s - 1); else if (a === 'end') endLesson(); });
+  /* ---------- 教程 ---------- */
+  function buildCourse() {
+    course = new SEM.Course({ course: SEM.course, key: 'sem.course', title: '仪器分析微课：扫描电子显微镜', lead: '每讲先提一个问题，再在仪器上演示，然后由你动手，最后做一道题。', onPage: showPage, onEnd: () => { lesson = null; } });
   }
-  function go(i, s) {
-    const L = SEM.lessons[i], st = L.steps[s]; lesson = { i, s, spot: st.spot, row: st.row };
-    [...$('lessons').children].forEach((b, k) => b.setAttribute('aria-pressed', k === i));
-    const c = $('card'), last = s === L.steps.length - 1; c.hidden = false;
-    c.innerHTML = `<h3>${st.title}</h3><p>${st.text}</p><footer><span class="dots" aria-label="第 ${s + 1} 步，共 ${L.steps.length} 步">${L.steps.map((_, k) => `<i class="${k <= s ? 'on' : ''}"></i>`).join('')}</span>${s ? '<button type="button" data-a="prev">上一步</button>' : ''}${last ? '' : '<button type="button" data-a="end">退出</button>'}<button type="button" class="go" data-a="next">${last ? '完成' : '下一步'}</button></footer>`;
+  /* 自测页沿用动手页留下的状态，其余各页恢复到指定的参数 */
+  function showPage(n) {
+    const { st } = n; lesson = n; if (!st) return; n.spot = st.spot; n.row = st.row; n.pending = true;
     if (st.split) ui.setSplit(st.split);
     apply(Object.assign({ region: 0 }, st.set, { heldCurrent: st.set.heldCurrent }), { animate: 1.0 }); if (st.set.heldCurrent) E.set({ heldCurrent: st.set.heldCurrent });
-    setView(st.view); lesson.pending = true;
+    ui.userZoom = false; setView(st.view);
   }
-  function endLesson() { lesson = null; $('card').hidden = true; [...$('lessons').children].forEach((b) => b.setAttribute('aria-pressed', 'false')); }
+  /* 动手页：操作停下、统计更新之后，检查是否做到 */
+  function checkTask() {
+    if (!lesson || lesson.kind !== 'task' || lesson.ok || lesson.pending || tween) return;
+    const p = E.params, key = [E.version, E.park, p.scan, p.mode, p.region, ui.view].join(), t = performance.now();
+    if (key !== lesson.hold) { lesson.hold = key; lesson.since = t; }
+    if (t - lesson.since < 450 || E.probeBatches < 3 || E.viewDirty || E.rbTru.busy) return;
+    course.check({ P: p, s: E.stats, se: E.local.se, bse: E.local.bse, spot: p.scan === 'spot', mat: E.landMat, at: E.land, R: SEM.rangeKO(E.element(E.landMat), p.kv), px: E.pixelNm, view: ui.view });
+  }
   function lessonTick() { // 视场动画结束、真值图更新后再放置光束
     if (!lesson || !lesson.pending || E.viewDirty || E.rbTru.busy) return;
     if (lesson.spot) parkAtSample(lesson.spot);
@@ -195,13 +199,14 @@
     const host = $('labels'), svg = $('leaders'), show = R.view.labels && !document.body.classList.contains('stack'), rem = parseFloat(root.style.fontSize);
     if (!ui.lab) ui.lab = LAB.map((l) => { const d = el('div', l.cls), ln = document.createElementNS(SEM.NS, 'line'), c = document.createElementNS(SEM.NS, 'circle'); c.setAttribute('r', 2.5); host.append(d); svg.append(ln, c); return { d, ln, c, l, h: '' }; });
     const cardTop = $('card').hidden ? rect.h : $('card').offsetTop - 10, cardR = $('card').hidden ? 0 : $('card').offsetLeft + $('card').offsetWidth + 10;
+    R.cam.panGoal = cardR && show ? ({ volume: 0.6, sample: 0.25 }[ui.view] || 0) * cardR / rect.w : 0;
     for (const u of ui.lab) {
       const q = R.project(u.l.a(), rect), far = R.cam.cur.dist > 60 && u.l.id === 'vol';
       const h = u.l.html(); if (h !== u.h) { u.d.innerHTML = u.h = h; u.w = u.d.offsetWidth; u.hh = u.d.offsetHeight; }
       let x = q.x + u.l.off[0] * rem, y = q.y + u.l.off[1] * rem;
       if (u.l.id === 'vol' && ui.view === 'volume') { x = q.x + rect.w * 0.17; y = q.y + rect.h * 0.16; }
       const inside = q.w > 0 && q.x > 0 && q.x < rect.w && q.y > 0 && q.y < rect.h;
-      x = clamp(x, 14.5 * rem * (y < 17 * rem ? 1 : 0) + 1.6 * rem, rect.w - (u.w || 120) - 1.4 * rem); y = clamp(y, 6.2 * rem, rect.h - (u.hh || 40) - 1.2 * rem);
+      x = clamp(x, 14.5 * rem * (y < 7.8 * rem ? 1 : 0) + 1.6 * rem, rect.w - (u.w || 120) - 1.4 * rem); y = clamp(y, 6.2 * rem, rect.h - (u.hh || 40) - 1.2 * rem);
       const hit = x < cardR && y + (u.hh || 40) > cardTop, on = show && inside && !far && !hit;
       u.d.style.display = u.ln.style.display = u.c.style.display = on ? '' : 'none'; if (!on) continue;
       u.d.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
@@ -212,7 +217,9 @@
     for (const g of ui.rng) {
       const L = show && R.rangeLab, rg = E.range; g.d.style.display = L && rg ? '' : 'none'; if (!L || !rg) continue;
       const v = g.k === 'dep' ? rg.dep : rg[g.k][1] - rg[g.k][0], h = `<b>${g.t} ${nm(v * 1000)}</b>`; if (g.h !== h) { g.d.innerHTML = g.h = h; g.w = g.d.offsetWidth; }
-      const q = R.project(L[g.k], rect); g.d.style.transform = `translate(${(g.k === 'dep' ? q.x - g.w - 10 : q.x + 10).toFixed(1)}px,${(q.y - rem * (g.k === 'dep' ? 0.3 : 0.55)).toFixed(1)}px)`;
+      const q = R.project(L[g.k], rect), dep = g.k === 'dep', x = dep ? q.x - g.w - 10 : q.x + 10; let y = q.y - rem * (dep ? 0.3 : 0.55);
+      if (x < cardR && y + 1.3 * rem > cardTop) { const up = cardTop - 1.3 * rem; if (y - up > 3 * rem) g.d.style.display = 'none'; y = up; } // 避开讲解卡：略微上移，离得太远则不显示
+      g.d.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
     }
     if (!ui.ang) { ui.ang = el('div', '', ''); host.append(ui.ang); }
     const a = show && R.arcLabel; ui.ang.style.display = a ? '' : 'none'; if (a) { const q = R.project(a, rect); setT(ui.ang, `θ = ${Math.round(E.params.tilt)}°`); ui.ang.style.transform = `translate(${q.x + 4}px,${q.y - 20}px)`; }
@@ -239,7 +246,7 @@
   }
 
   /* ---------- 主循环 ---------- */
-  let last = 0, tScope = 0, seenImg = 0, seenStats = 0, t0 = 0, slow = 0, rt = null;
+  let last = 0, tScope = 0, seenImg = 0, seenStats = 0, t0 = 0, slow = 0, rt = null, course;
   function frame(now) { requestAnimationFrame(frame); if (!document.hidden && !window.semHold) advance(now); }
   function advance(now) {
     const dt = clamp((now - last) / 1000 || 0.016, 0.001, 0.1); last = now; const time = (now - t0) / 1000;
@@ -251,7 +258,7 @@
     rt.begin(); R.render(dt, time, rect, dpr); rt.end(); R.present(rect, mon, dpr, time, canvas.height);
     if (E.imageVersion !== seenImg) { seenImg = E.imageVersion; autoLevels(); }
     if (E.statsVersion !== seenStats || ui._m !== E.params.mode) { seenStats = E.statsVersion; ui._m = E.params.mode; syncMeters(); }
-    if (now - tScope > 60) { const q = E.params.scan === 'trace' ? 0 : E.refresh; setT($('tagQ'), E.previewing ? `低剂量预扫 ${Math.min(E.dose, 24)} e⁻/像素` : q > 0 ? `按设定剂量重扫 ${Math.floor(100 * (1 - q / (E.W * E.H)))}%` : ''); tScope = now; ui.scope.draw(E, 0.5 * parseFloat(root.style.fontSize), E.params.mode); }
+    if (now - tScope > 60) { const q = E.params.scan === 'trace' ? 0 : E.refresh; setT($('tagQ'), E.previewing ? `低剂量预扫 ${Math.min(E.dose, 24)} e⁻/像素` : q > 0 ? `按设定剂量重扫 ${Math.floor(100 * (1 - q / (E.W * E.H)))}%` : ''); tScope = now; ui.scope.draw(E, 0.5 * parseFloat(root.style.fontSize), E.params.mode); checkTask(); }
     labels();
   }
 
@@ -261,15 +268,15 @@
       G = new SEM.GL(canvas); E = new SEM.Engine(G); R = new SEM.Scene(G, E); rt = new SEM.GpuTimer(G);
       await G.ready((k) => prog(k * 0.5, '正在抽真空'));
       await E.init((k) => prog(0.5 + k * 0.45, '正在装入样品'));
-      E.F = E.frameVectors(); buildConsole(); buildMonitor(); buildChamber(); buildLessons(); layout(); syncUI(); setView('chamber');
+      E.F = E.frameVectors(); buildConsole(); buildMonitor(); buildChamber(); buildCourse(); layout(); syncUI(); setView('chamber');
       addEventListener('resize', () => { layout(); syncUI(); }); $('screen').addEventListener('transitionend', layout);
       $('chamber').addEventListener('wheel', () => (ui.userZoom = ui.view === 'volume'), { passive: true }); $('views').addEventListener('click', () => (ui.userZoom = false));
-      addEventListener('keydown', (e) => { if ($('about').open || e.ctrlKey || e.metaKey || e.altKey || (e.key === ' ' && e.target.closest('button'))) return; if (e.key === ' ') { e.preventDefault(); if (E.params.scan === 'spot') user({ scan: ui.prevScan || 'slow' }); else { ui.prevScan = E.params.scan; E.park = [...E.beamPx]; user({ scan: 'spot' }); } } else if ('123'.includes(e.key)) user({ mode: ['SE', 'BSE', 'SPLIT'][+e.key - 1] }); });
+      addEventListener('keydown', (e) => { if (document.querySelector('dialog[open]') || e.ctrlKey || e.metaKey || e.altKey || (e.key === ' ' && e.target.closest('button'))) return; if (e.key === ' ') { e.preventDefault(); if (E.params.scan === 'spot') user({ scan: ui.prevScan || 'slow' }); else { ui.prevScan = E.params.scan; E.park = [...E.beamPx]; user({ scan: 'spot' }); } } else if ('123'.includes(e.key)) user({ mode: ['SE', 'BSE', 'SPLIT'][+e.key - 1] }); });
       addEventListener('click', (e) => { if (e.detail) e.target.closest('#instrument button')?.blur(); }); // 鼠标点过的按钮不占用空格键
       canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); $('boot').classList.remove('done'); msg.textContent = '显卡连接中断，请刷新页面'; });
       prog(1, '电子束就绪'); t0 = last = performance.now(); requestAnimationFrame(frame); setTimeout(() => $('boot').classList.add('done'), 350);
-      const jump = () => { const i = +location.hash.slice(1) - 1; if (SEM.lessons[i]) go(i, 0); }; jump(); addEventListener('hashchange', jump); // 直达链接：#1 至 #5 打开对应的引导实验
-      window.sem = { G, E, R, ui, apply, setView, go, endLesson, park, parkAtSample, layout,
+      course.jump();
+      window.sem = { G, E, R, ui, apply, setView, course, park, parkAtSample, layout,
         // 测试用：不依赖显示刷新，按 60 Hz 的虚拟时钟推进 n 帧
         async run(n) { window.semHold = true; for (let i = 0; i < n; i++) { advance(last + 16.7); if (i % 3 === 2) await new Promise((r) => setTimeout(r)); } window.semHold = false; }, };
     } catch (err) { console.error(err); msg.textContent = `无法启动：${err.message}\n请使用支持 WebGL2 的桌面版 Chrome 或 Edge，并开启硬件加速。`; }

@@ -85,17 +85,18 @@
     constructor() {
       this.goal = { az: -0.30, el: 0.235, dist: 45, tx: 1.6, ty: 4.6, tz: 0 };
       this.cur = Object.assign({}, this.goal, { dist: 78, ty: 16, el: 0.12, az: -0.75 });
-      this.fov = 32 * RAD; this.follow = 0;
+      this.fov = 32 * RAD; this.follow = 0; this.pan = this.panGoal = 0; // pan：画面整体右移，占半幅宽的比例，为讲解卡让位
     }
     update(dt, rate = 3.2) {
       const k = 1 - Math.exp(-dt * rate);
       for (const i in this.goal) this.cur[i] += (this.goal[i] - this.cur[i]) * k;
+      this.pan += (this.panGoal - this.pan) * k;
     }
     matrices(aspect) {
-      const c = this.cur, at = [c.tx, c.ty, c.tz], ce = Math.cos(c.el);
+      const c = this.cur, ce = Math.cos(c.el), th = Math.tan(this.fov / 2), near = 0.4, far = 300, s = -this.pan * c.dist * th * aspect;
+      const at = [c.tx + s * Math.cos(c.az), c.ty, c.tz - s * Math.sin(c.az)];
       const eye = [at[0] + c.dist * ce * Math.sin(c.az), at[1] + c.dist * Math.sin(c.el), at[2] + c.dist * ce * Math.cos(c.az)];
       const f = V.norm(V.sub(at, eye)), r = V.norm(V.cross(f, [0, 1, 0])), u = V.cross(r, f);
-      const th = Math.tan(this.fov / 2), near = 0.4, far = 300;
       const vp = M.mul(M.perspective(this.fov, aspect, near, far), M.lookAt(eye, at, [0, 1, 0]));
       return { eye, f, r, u, tan: [th * aspect, th], vp, near, far, aspect };
     }

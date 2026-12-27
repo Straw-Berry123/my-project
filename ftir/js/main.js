@@ -113,7 +113,7 @@
     const res = $('bankResult').lastElementChild; ui.mS = new Meter({ title: '信噪比', unit: '最强峰 ÷ 基线噪声', left: 3, right: 3e4, zone: 30, zoneLabel: '不可靠', ticks: [[3, '3'], [10, '10'], [30], [100, '100'], [300], [1000, '1k'], [3000], [10000, '10k'], [30000]] }); ui.mA = new Meter({ title: '最强峰', unit: '吸光度', left: 0.001, right: 10, ticks: [[0.001, '.001'], [0.003], [0.01, '.01'], [0.03], [0.1, '0.1'], [0.3], [1, '1'], [3], [10, '10']] });
     { const m = ui.mA, a = (v) => (((m.norm(v) - 0.5) * 84 - 90) * Math.PI) / 180, q = (v, r) => `${100 + r * Math.cos(a(v))} ${132 + r * Math.sin(a(v))}`, arc = (x, y, c) => { const e = document.createElementNS(SEM.NS, 'path'); e.setAttribute('d', `M${q(x, 97)}A97 97 0 0 1 ${q(y, 97)}`); e.setAttribute('stroke', c); e.setAttribute('stroke-width', 5); e.setAttribute('fill', 'none'); e.setAttribute('opacity', '.8'); m.svg.insertBefore(e, m.svg.firstChild); }; arc(1.8, 10, '#c8402c'); arc(0.1, 1, '#2b8f74'); }
     res.append(ui.mS.root, ui.mA.root);
-    $('tile').onclick = () => openCabinet('lib'); $('bAbout').onclick = openAbout; $('bCsv').onclick = () => save('csv'); $('bDx').onclick = () => save('dx'); $('bSave').onclick = () => save('png'); $('bReset').onclick = () => { endLesson(); P = DEF(); plot.pins = []; plot.reset(); plot.cur = null; plot.lock = false; setView('bench'); syncLegend(); request('both'); syncUI(); };
+    $('tile').onclick = () => openCabinet('lib'); $('bAbout').onclick = openAbout; $('bCsv').onclick = () => save('csv'); $('bDx').onclick = () => save('dx'); $('bSave').onclick = () => save('png'); $('bReset').onclick = () => { course.end(); P = DEF(); plot.pins = []; plot.reset(); plot.cur = null; plot.lock = false; setView('bench'); syncLegend(); request('both'); syncUI(); };
   }
 
   /* ---------- 监视器 ---------- */
@@ -217,35 +217,22 @@
   const merge = (S, o) => { const q = { ...S }; for (const k in o) q[k] = o[k] && typeof o[k] === 'object' && !Array.isArray(o[k]) && S[k] ? { ...S[k], ...o[k] } : o[k]; return q; };
   function ref(set, lab) { const S = merge(DEF(), set); W.postMessage({ cmd: 'quick', id: seq, label: lab, mode: S.mode, tag: lesson ? lesson.key : '', p: params(S) }); }
   function gotRef(m) { if (m.tag && (!lesson || lesson.key !== m.tag)) return; addPin({ nu: m.nu, a: Float64Array.from(m.a), label: m.label, mode: m.mode, ideal: true }); }
-  const LS = 'ftir.course', learnt = new Set(), KIND = { ask: '提问', step: '演示', task: '动手', quiz: '自测' }; try { for (const k of JSON.parse(localStorage.getItem(LS) || '[]')) learnt.add(k); } catch { /* 无法读写本地存储时，只在本次打开期间记住进度 */ }
+  let course; // 目录、讲解卡与进度由 ../shared/js/course.js 负责，这里只按每页的要求布置仪器
   const hidden = () => (lesson && lesson.L.mask && !lesson.pick && P.mat === lesson.L.steps[0].set.mat ? lesson.L.mask : ''); // 解谱练习中，答题之前不显示样品名称
-  const pagesOf = (L) => ['ask', ...L.steps.map(() => 'step'), 'task', 'quiz'];
-  function openCourse() {
-    const d = $('course'); if (!d.dataset.ok) { d.dataset.ok = 1; d.addEventListener('click', (e) => { const b = e.target.closest('[data-l],.close'); if (e.target === d || (b && b.matches('.close'))) d.close(); else if (b) { d.close(); go(+b.dataset.l, 0); } }); }
-    const next = F.lessons.findIndex((L) => !learnt.has(L.id)), N = F.lessons[next]; let i = 0;
-    d.innerHTML = `<header><div><h2 id="courseTitle">仪器分析微课：红外吸收光谱</h2><p>每讲先提一个问题，再在仪器上演示，然后由你动手，最后做一道题。</p></div>${N ? `<button type="button" class="go" data-l="${next}">${learnt.size ? '继续' : '开始'} ${N.id}</button>` : ''}<button type="button" class="close">关闭</button></header>
-      <div class="toc">${F.course.units.map((u, k) => `<section><h3>${'一二三四五'[k]}、${u.name}<small>${u.src}</small></h3><ol>${u.lessons.map((L) => `<li><button type="button" data-l="${i++}" class="${learnt.has(L.id) ? 'done' : ''}"><span>${L.id}</span><b>${L.name}</b><i></i><em>${learnt.has(L.id) ? '已学' : L.steps.length + 3 + ' 页'}</em></button></li>`).join('')}</ol></section>`).join('')}</div><footer>${F.course.book}</footer>`; d.showModal();
-  }
   function buildCourse() {
-    $('bCourse').onclick = openCourse; $('card').addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a, n = pagesOf(lesson.L).length; if (a === 'toc') openCourse(); else if (a === 'end') endLesson(); else if (a === 'prev') go(lesson.i, lesson.s - 1); else if (a === 'next') lesson.s + 1 < n ? go(lesson.i, lesson.s + 1) : F.lessons[lesson.i + 1] ? go(lesson.i + 1, 0) : (endLesson(), openCourse()); else if (a === 'pick') answer(+b.dataset.k); });
+    course = new SEM.Course({ course: F.course, key: 'ftir.course', title: '仪器分析微课：红外吸收光谱', lead: '每讲先提一个问题，再在仪器上演示，然后由你动手，最后做一道题。', onPage: showPage,
+      onAnswer: (n) => { if (n.L.mask) { process(); syncUI(); } }, onEnd: (n) => { lesson = null; if (n.L.mask) { ui._p = ''; process(); syncUI(); } } });
   }
-  /* 第 i 讲第 s 页。自测页沿用动手页留下的谱图，其余各页恢复到指定的参数 */
-  function go(i, s) {
-    const L = F.lessons[i], pg = pagesOf(L), kind = pg[s], st = kind === 'step' ? L.steps[s - 1] : kind === 'task' ? L.task : kind === 'ask' ? L.steps[0] : null; lesson = { i, s, L, kind, key: `${i}.${s}`, ok: false, pick: 0, iv: st && st.iv }; setT($('bCourse').lastElementChild, `教程 ${L.id}`); $('bCourse').setAttribute('aria-pressed', 'true');
-    const Q = L.quiz, lastL = i === F.lessons.length - 1, body = kind === 'ask' ? `<h3>${L.name}</h3><p>${L.ask}</p>${L.fx ? `<div class="fx">${L.fx}</div>` : ''}` : kind === 'quiz' ? `<h3>${Q.q}</h3><div class="opts">${Q.a.map((t, k) => `<button type="button" data-a="pick" data-k="${k}"><span>${'ABCD'[k]}</span>${t}</button>`).join('')}</div><div class="res"></div>` : `<h3>${st.title}</h3><p>${st.text}</p>${kind === 'task' ? '<p class="res"></p>' : ''}`;
-    const c = $('card'); c.hidden = false; c.className = kind; c.innerHTML = `<div class="hd"><button type="button" data-a="toc" title="回到目录">${kind === 'ask' ? `${L.unit.name} ${L.id}` : `${L.id} ${L.name}`}</button><button type="button" data-a="end" aria-label="退出教程" title="退出教程">✕</button></div>${body}<footer><span class="dots" role="img" aria-label="第 ${s + 1} 页，共 ${pg.length} 页">${pg.map((_, k) => `<i class="${k <= s ? 'on' : ''}"></i>`).join('')}</span><span class="kind">${KIND[kind]}</span>${s ? '<button type="button" data-a="prev">上一页</button>' : ''}<button type="button" class="go" data-a="next">${kind === 'quiz' ? (lastL ? '完成' : '下一讲') : kind === 'task' ? '跳过' : '下一页'}</button></footer>`; c.scrollTop = 0;
-    if (!st) { ui._t = ''; return syncUI(); } P = merge(DEF(), st.set); P.sel = { ...P.sel, [mat().phase === 'gas' ? 'gas' : 'cond']: P.mat }; plot.pins = []; syncLegend(); plot.v = [...(st.zoom || plot.full)]; plot.iv = null; plot.dirty = true; plot.lock = !!st.cur; plot.cur = st.cur || null; for (const [q, t] of st.refs || []) ref(q, t); setView(st.view || 'sample'); setT($('tagQ'), ''); syncUI(); request(P.auto ? 'both' : 'sample', st.bgFrom);
+  /* 自测页沿用动手页留下的谱图，其余各页恢复到指定的参数 */
+  function showPage(n) {
+    const { st } = n; lesson = n; n.iv = st && st.iv; if (!st) { ui._t = ''; return syncUI(); }
+    P = merge(DEF(), st.set); P.sel = { ...P.sel, [mat().phase === 'gas' ? 'gas' : 'cond']: P.mat }; plot.pins = []; syncLegend(); plot.v = [...(st.zoom || plot.full)]; plot.iv = null; plot.dirty = true; plot.lock = !!st.cur; plot.cur = st.cur || null; for (const [q, t] of st.refs || []) ref(q, t); setView(st.view || 'sample'); setT($('tagQ'), ''); syncUI(); request(P.auto ? 'both' : 'sample', st.bgFrom);
   }
   /* 动手页：谱图更新完毕后检查是否做到 */
   function checkTask() {
-    if (!lesson || lesson.kind !== 'task' || lesson.ok || !spec || !spec.fin || spec.id !== seq || !D) return; const c = { P, D, spec, cur: plot.cur, lock: plot.lock, v: plot.v, at: (x) => F.at(D.nu, D.A, x), max: (a, b) => { let m = -Infinity; for (let i = 0; i < D.nu.length; i++) if (D.nu[i] >= a && D.nu[i] <= b && D.A[i] > m) m = D.A[i]; return m; } };
-    if (!lesson.L.task.test(c)) return; lesson.ok = true; const q = $('card'); q.classList.add('ok'); q.querySelector('.res').innerHTML = lesson.L.task.done; q.querySelector('.go').textContent = '下一页';
+    if (!lesson || lesson.kind !== 'task' || lesson.ok || !spec || !spec.fin || spec.id !== seq || !D) return;
+    course.check({ P, D, spec, cur: plot.cur, lock: plot.lock, v: plot.v, at: (x) => F.at(D.nu, D.A, x), max: (a, b) => { let m = -Infinity; for (let i = 0; i < D.nu.length; i++) if (D.nu[i] >= a && D.nu[i] <= b && D.A[i] > m) m = D.A[i]; return m; } });
   }
-  function answer(k) {
-    if (lesson.pick) return; const L = lesson.L, Q = L.quiz, c = $('card'), good = k === Q.k; lesson.pick = k + 1; learnt.add(L.id); try { localStorage.setItem(LS, JSON.stringify([...learnt])); } catch { /* 同上 */ }
-    c.querySelectorAll('.opts button').forEach((b, i) => { b.disabled = true; if (i === Q.k) b.classList.add('yes'); else if (i === k) b.classList.add('no'); }); c.querySelector('.res').innerHTML = `<p><em>${good ? '答对了。' : `应选 ${'ABCD'[Q.k]}。`}</em>${Q.why}</p><h4>本讲小结</h4><ul>${L.sum.map((t) => `<li>${t}</li>`).join('')}</ul>`; if (L.mask) { process(); syncUI(); }
-  }
-  function endLesson() { if (!lesson) return; const m = lesson.L.mask; lesson = null; $('card').hidden = true; setT($('bCourse').lastElementChild, '教程'); $('bCourse').setAttribute('aria-pressed', 'false'); if (m) { ui._p = ''; process(); syncUI(); } }
 
   /* ---------- 导出 ---------- */
   function save(kind) {
@@ -271,8 +258,8 @@
       buildConsole(); buildMonitor(); buildChamber(); buildCourse(); layout(); syncUI(); setView('bench'); request('both'); addEventListener('resize', () => { layout(); syncUI(); }); prog(0.9, '正在采集背景'); while (!D) await new Promise((r) => setTimeout(r, 20));
       addEventListener('keydown', (e) => { if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]') || e.target.closest('input,select')) return; if ('1234'.includes(e.key)) $('yKeys').children[+e.key - 1].click(); else if (e.key === '/') { e.preventDefault(); openCabinet('lib'); } else if (e.key === ' ' && !e.target.closest('button')) { e.preventDefault(); request(); } }); addEventListener('click', (e) => { if (e.detail) e.target.closest('#instrument button')?.blur(); });
       canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); $('boot').classList.remove('done'); msg.textContent = '显卡连接中断，请刷新页面'; }); prog(1, '就绪'); t0 = last = performance.now(); requestAnimationFrame(frame); setTimeout(() => $('boot').classList.add('done'), 300);
-      const jump = () => { const h = decodeURIComponent(location.hash.slice(1)), i = F.lessons.findIndex((L) => L.id === h); if (i >= 0) go(i, 0); else if (h === 'course') openCourse(); }; jump(); addEventListener('hashchange', jump); // 直达链接：#2.3 打开该讲，#course 打开目录
-      window.ftir = { G, R, ui, plot, micro, get P() { return P; }, set P(v) { P = v; }, get D() { return D; }, get spec() { return spec; }, setMode, setMat, setView, go, endLesson, request, changed, process, layout, params, addMat, openCourse, get lesson() { return lesson; }, async run(n) { window.ftirHold = true; for (let i = 0; i < n; i++) { advance(last + 16.7); if (i % 3 === 2) await new Promise((r) => setTimeout(r)); } window.ftirHold = false; }, async settle() { while (busy || pend || !spec || !spec.fin || spec.id !== seq) await new Promise((r) => setTimeout(r, 30)); } };
+      course.jump();
+      window.ftir = { G, R, ui, plot, micro, get P() { return P; }, set P(v) { P = v; }, get D() { return D; }, get spec() { return spec; }, setMode, setMat, setView, course, request, changed, process, layout, params, addMat, get lesson() { return lesson; }, async run(n) { window.ftirHold = true; for (let i = 0; i < n; i++) { advance(last + 16.7); if (i % 3 === 2) await new Promise((r) => setTimeout(r)); } window.ftirHold = false; }, async settle() { while (busy || pend || !spec || !spec.fin || spec.id !== seq) await new Promise((r) => setTimeout(r, 30)); } };
     } catch (e) { console.error(e); msg.textContent = `无法启动：${e.message}\n请使用支持 WebGL2 的桌面版 Chrome 或 Edge，并开启硬件加速。`; }
   }
   boot();

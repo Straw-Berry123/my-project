@@ -93,10 +93,10 @@ vec3 sampleMap(vec3 p){
   return vec3(d,b,c);
 }`;
 
-  // 样品上的关键位置（样品坐标 x,z），供引导实验与标注使用
+  // 样品上的关键位置（样品坐标 x,z），供教程与标注使用
   S.spots = {
     flat: [0.2, 0.55], pyramidEdge: [-1.31, -1.55], pyramidTop: [-2.75, -1.55], sphere: [2.1, -2.15], sphereLimb: [2.7, -2.15],
-    crystal: [0.02, -0.92], lamella: [2.25, 2.2], trench: [-3.6, 2.1], buried1: [1.45, 0.02], buried2: [2.75, 0.02], buried3: [4.05, 0.02],
+    crystal: [0.02, -0.92], lamella: [2.42, 2.69], trench: [-3.6, 2.1], buried1: [1.45, 0.02], buried2: [2.75, 0.02], buried3: [4.05, 0.02],
   };
   SEM.sample = S;
 

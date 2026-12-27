@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<title>微课自检</title>
+<style>body{background:#111;color:#ccc;font:13px/1.55 Consolas,"Microsoft YaHei UI",monospace;margin:16px}pre{white-space:pre-wrap;margin:0}b{color:#fff}.bad{color:#ff8a75}iframe{position:fixed;right:12px;bottom:12px;width:480px;height:300px;border:1px solid #333}</style>
+<pre id="log"></pre>
+<iframe src="../index.html" title="虚拟扫描电镜"></iframe>
+<script>
+/* 微课自检：结构是否完整；每道动手题在操作之前不通过、照 sol 操作之后通过；讲解引用的数值是否与引擎算出的一致。
+ * 需经本地服务器打开。约半分钟，结果在 window.result。测试时停用渲染，需要图像时才扫描。 */
+const out = document.getElementById('log'), R = (window.result = { pass: 0, fail: [], done: false });
+const log = (h) => { out.insertAdjacentHTML('beforeend', h + '\n'); }, title = (t) => log(`\n<b>${t}</b>`);
+const ok = (t, c, d = '') => { c ? R.pass++ : R.fail.push(t); log(`${c ? '通过' : '<span class="bad">不符</span>'}  ${t}${d ? '  ' + d : ''}`); };
+const num = (v) => (Math.abs(v) >= 100 ? v.toFixed(0) : +v.toPrecision(3)), near = (t, v, e, tol) => ok(t, Math.abs(v - e) <= tol, `讲解 ${e}，实测 ${num(v)}`);
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+(async () => {
+  const W = document.querySelector('iframe').contentWindow; while (!W.sem) await wait(50); await W.sem.run(3); // 先画几帧，相机就位后再停用渲染
+  const { sem, SEM } = W, { E } = sem, C = sem.course, S = SEM.sample.spots, L = Object.fromEntries(C.lessons.map((l) => [l.id, l])), at = (id, k) => L[id].steps[k - 1];
+  localStorage.removeItem('sem.course.test'); C.key = 'sem.course.test'; // 不改动使用者的学习进度
+  W.semHold = true; const real = E.scanStep.bind(E); let scan = false; E.scanStep = (dt) => scan && real(dt); sem.R.render = sem.R.present = () => {};
+
+  title('结构');
+  const views = ['chamber', 'sample', 'volume', 'column'], bad = [], need = (l, c, t) => { if (!c) bad.push(`${l.id} ${t}`); };
+  for (const l of C.lessons) {
+    need(l, l.name && l.sec && l.ask, '标题、节次或提问'); need(l, l.steps.length === 3, '演示页数'); need(l, l.sum.length >= 3, '小结');
+    need(l, l.quiz.a.length >= 3 && l.quiz.k < l.quiz.a.length && l.quiz.why, '自测'); need(l, l.task.test && l.task.sol && l.task.done, '动手');
+    for (const s of [...l.steps, l.task]) need(l, s.title && s.text && views.includes(s.view) && s.set.Z.every((z) => SEM.elementByZ(z)), `“${s.title}”`);
+  }
+  ok('四个单元、十六讲，各部分齐全', C.course.units.length === 4 && C.lessons.length === 16 && !bad.length, bad.join('；'));
+
+  title('动手题');
+  const hold = window.performance; // 判定按真实时间计 0.45 秒
+  const until = async (f, max) => { const t = hold.now(); while (!f() && hold.now() - t < max) await sem.run(3); W.semHold = true; return f(); };
+  for (const [i, l] of C.lessons.entries()) {
+    C.go(i, 1 + l.steps.length); const n = C.now, q = l.task.sol;
+    await until(() => !n.pending && n.since && hold.now() - n.since > 700, 5000); const early = n.ok;
+    if (q.set) sem.apply(q.set); if (q.spot) { E.set({ scan: 'spot' }); sem.parkAtSample(q.spot); }
+    const good = await until(() => n.ok, 3000); ok(`${l.id} ${l.name}`, !early && good, early ? '未操作就已通过' : good ? '' : `照答案操作后没有通过：SE ${E.local.se.toFixed(3)}，BSE ${E.local.bse.toFixed(3)}`);
+    C.go(i, 2 + l.steps.length); C.answer(l.quiz.k);
+  }
+  ok('答题后记为已学', C.learnt.size >= 16); C.end(); localStorage.removeItem('sem.course.test');
+
+  /* 只推进统计：st 为平坦区统计，y 为光束处产额，r 为来源范围 */
+  const base = { ...at('1.1', 1).set, region: 0, heldCurrent: 16 };
+  const step = async (f) => { const t = hold.now(); while (!f() && hold.now() - t < 6000) { E.step(0.016); await wait(0); } };
+  const M = async (set, spot = S.flat) => {
+    const tv = E.truthVersion; E.set({ ...base, ...set, scan: 'spot' }); E.set({ heldCurrent: set.heldCurrent || 16 }); E.viewDirty = true; await step(() => E.truthVersion > tv);
+    if (spot) sem.parkAtSample(spot); E.resetProbe(); E.locKey = ''; let k = 0; await step(() => ++k > 3 && E.probeBatches >= 8 && E.loc.n >= 12);
+    const g = E.range; return { ...E.stats, R: SEM.rangeKO(E.element(0), E.params.kv), N: E.dose, y: { ...E.local }, wSE: (g.se[1] - g.se[0]), wBSE: (g.bse[1] - g.bse[0]), dep: g.dep };
+  };
+  const of = (id, k) => { const s = at(id, k); return M(s.spot ? s.set : { ...s.set, fov: 9.6, cx: 0, cz: 0 }, s.spot); }; // 平坦区统计与视场无关
+  /* 预扫一幅图，返回按样品坐标求平均的函数 */
+  const shot = async (set) => {
+    const tv = E.truthVersion; E.set({ ...base, ...set, scan: 'fast' }); E.set({ heldCurrent: set.heldCurrent || 16 }); E.viewDirty = true; E.preview = E.refresh = E.W * E.H; E.head = { band: 0, x: 0, row: 0 }; E.band = null; E.budget = 1.5e6;
+    scan = true; await step(() => E.preview <= 0 && E.truthVersion > tv); scan = false; while (E.rbImg.busy) { await wait(2); E.rbImg.poll(); }
+    let I; E.rbImg.request(E.img, (d) => { I = d[0].slice(); }); while (!I) { await wait(2); E.rbImg.poll(); }
+    const T = E.truth.slice(); return (f) => { let a = 0, b = 0, n = 0; for (let i = 0; i < T.length; i += 4) if (f(T[i], T[i + 2], T[i + 3])) { a += I[i]; b += I[i + 1]; n += I[i + 2]; } return [a / n, b / n]; };
+  };
+  /* 埋藏球相对周围的衬度 */
+  const ball = (g, k) => { const x = [1.45, 2.75, 4.05][k], z = 0.02, d = (X, Z) => Math.hypot(X - x, Z - z), p = g((X, Z) => d(X, Z) < 0.18), q = g((X, Z) => d(X, Z) > 0.52 && d(X, Z) < 0.62 && Math.abs(Z - z) < 0.45); return [p[0] / q[0] - 1, p[1] / q[1] - 1]; };
+
+  title('第一单元');
+  { const a = await of('1.1', 1), b = await of('1.1', 2), c = await of('1.1', 3); near('1.1 硅 10 kV 射程', a.R, 1.5, 0.05); near('1.1 硅 20 kV 射程', b.R, 4.7, 0.1); near('1.1 金 10 kV 射程', c.R, 0.27, 0.01);
+    near('1.2 硅的 η', a.eta, 0.2, 0.012); near('1.2 硅的 BSE 读数', a.y.bse, 0.05, 0.006); near('1.2 金的 η', c.eta, 0.5, 0.03); near('1.2 金与硅 BSE 读数之比', c.y.bse / a.y.bse, 4, 0.6); near('1.2 20 kV 时 BSE 来源深度', b.dep, 1.2, 0.1);
+    near('1.3 平坦处 SE 读数', a.y.se, 0.08, 0.006); near('1.3 SE2 所占比例', a.se2ratio / (1 + a.se2ratio), 0.38, 0.03); near('1.3 SE 来源宽度', a.wSE, 0.7, 0.07); near('1.3 2 kV 时 SE 读数', (await of('1.3', 3)).y.se, 0.3, 0.02);
+    near('1.4 硅 10 kV，SE 等效宽度', a.resSE, 37, 2); near('1.4 硅 10 kV，BSE 等效宽度', a.resBSE, 220, 20); near('1.4 金 10 kV，BSE 等效宽度', c.resBSE, 35, 3); near('1.4 硅 20 kV，BSE 等效宽度', b.resBSE, 800, 50); near('1.4 硅 20 kV，SE 等效宽度', b.resSE, 39, 2);
+    const e = await M({ Z: [13, 29, 79] }), f = await M({ Z: [29, 29, 79] }); near('1.2 铝的 η', e.eta, 0.18, 0.01); near('1.2 铜的 η', f.eta, 0.33, 0.015); }
+
+  title('第二单元');
+  { const m = async (spot) => { const g = await shot({ ...at('2.3', 1).set, spot }), [a, b] = SEM.sample.trenches.x[4], w = b - a, c = (x0, x1) => g((x, z) => x > x0 && x < x1 && z > 1.5 && z < 2.7)[0], hi = c(b + w * 0.2, b + w * 0.8), lo = c(a + w * 0.2, b - w * 0.2); return (hi - lo) / (hi + lo); };
+    const a = await m(10), b = await m(120), c = await m(260); ok('2.3 最窄沟槽：10 nm 清楚，120 nm 不足一半，260 nm 消失', b < a * 0.5 && b > 0.2 && c < 0.05, [a, b, c].map((v) => v.toFixed(2)).join(' → '));
+    const n = [await of('2.4', 1), await of('2.4', 2), await of('2.4', 3)]; near('2.4 0.3 µs 的信噪比', n[0].snrSE, 1.4, 0.1); near('2.4 3 µs 的信噪比', n[1].snrSE, 4.4, 0.15); near('2.4 10 µs 的信噪比', n[2].snrSE, 8.1, 0.25); near('2.4 0.3 µs 的电子数', n[0].N, 30, 1);
+    const t = await of('2.5', 1); near('2.5 束斑 10 nm 的电子数', t.N, 19, 1); near('2.5 束斑 10 nm 的信噪比', t.snrSE, 1.1, 0.06); near('2.5 驻留 30 µs 的信噪比', (await of('2.5', 3)).snrSE, 3.5, 0.15); near('2.3 15 kV 的 BSE 等效宽度', (await M({ kv: 15 })).resBSE, 450, 30); }
+
+  title('第三单元');
+  { const a = await of('3.1', 1), b = await of('3.1', 2), t = await of('3.2', 2); ok('3.1 棱边的 SE 是平坦处的四倍多', b.y.se / a.y.se > 4 && b.y.se / a.y.se < 5, (b.y.se / a.y.se).toFixed(2)); near('3.3 棱边与平坦处 BSE 之比', b.y.bse / a.y.bse, 1, 0.45); near('3.2 倾转 55° 的 SE 之比', t.y.se / a.y.se, 2.2, 0.2);
+    const D = (x, z) => Math.hypot(x - 2.25, z - 2.2) < 1.1, lam = async (Z) => { const g = await shot({ Z, fov: 4.4, cx: 2.25, cz: 1.7 }), p = g((x, z, m) => D(x, z) && m === 0), q = g((x, z, m) => D(x, z) && m === 1); return q[1] / p[1]; };
+    near('3.3 铜片层与硅的 BSE 之比', await lam([14, 29, 79]), 2.4, 0.2); near('3.4 铝片层与硅的 BSE 之比', await lam([14, 13, 79]), 1, 0.05);
+    const eta = {}; for (const z of [14, 22, 26, 28, 29]) eta[z] = (await M({ Z: [z, 29, 79] })).eta; near('3.4 铜硅衬度', 1 - eta[14] / eta[29], 0.4, 0.03); near('3.4 钛硅衬度', 1 - eta[14] / eta[22], 0.3, 0.03); near('3.4 铁镍衬度', 1 - eta[26] / eta[28], 0.04, 0.015); near('3.4 铁的 BSE 信噪比', (await M({ Z: [26, 28, 79] })).snrBSE, 6.3, 0.3); }
+
+  title('第四单元');
+  { const g = {}; for (const kv of [3, 5, 7.5, 13, 15, 20, 22.5, 28]) g[kv] = await shot({ kv, fov: 4.4, cx: 2.75, cz: 0.02 }); const B = (kv, k) => ball(g[kv], k)[1], s = (a) => a.map((v) => v.toFixed(2)).join(' → ');
+    ok('4.1 5 kV 三颗球都看不见', [0, 1, 2].every((k) => Math.abs(B(5, k)) < 0.1), s([0, 1, 2].map((k) => B(5, k)))); ok('4.1 15 kV 第二颗浮现，第三颗没有', B(15, 1) > 0.3 && B(15, 2) < 0.1, s([B(15, 1), B(15, 2)])); ok('4.1 28 kV 三颗都看见', [0, 1, 2].every((k) => B(28, k) > 0.7), s([0, 1, 2].map((k) => B(28, k))));
+    ok('4.1 第三颗在 22–23 kV 露面', B(20, 2) < 0.12 && B(22.5, 2) > 0.2, s([B(20, 2), B(22.5, 2)])); ok('4.3 第二颗在 14 kV 前后出现', B(13, 1) < 0.1 && B(15, 1) > 0.3, s([B(13, 1), B(15, 1)])); ok('4.3 第一颗在 7 kV 前后出现', B(5, 0) < 0.1 && B(7.5, 0) > 0.15, s([B(5, 0), B(7.5, 0)]));
+    const a = [0, 1].map((k) => ball(g[20], k)[0]), b = [0, 1].map((k) => ball(g[3], k)[0]); ok('4.2 SE 图像里 20 kV 看得见埋藏球，3 kV 看不见', a.every((v) => v > 0.2) && b.every((v) => Math.abs(v) < 0.12), s([...a, ...b]));
+    const l = await M({ kv: 3 }), h = await M({ kv: 20 }), v = await M({ kv: 28 }); near('4.2 3 kV 的 BSE 等效宽度', l.resBSE, 40, 3); near('4.2 3 kV 的电子数', l.N, 90, 1); near('4.2 20 kV 的电子数', h.N, 599, 2); near('4.2 3 kV 的 BSE 信噪比', l.snrBSE, 2.7, 0.15); near('4.1 28 kV 的 BSE 等效宽度', v.resBSE, 1500, 120);
+    for (const [kv, d] of [[7, 0.1], [14, 0.42], [22.5, 0.9]]) near(`4.3 ${kv} kV 的射程 ÷ 6 与球顶深度 ${d} µm`, SEM.rangeKO(SEM.elementByZ(14), kv) / 6, d, 0.06); }
+
+  R.done = true; log(`\n<b>${R.fail.length ? `<span class="bad">${R.fail.length} 项不符</span>，` : ''}${R.pass} 项通过</b>`); document.title = (R.fail.length ? '不符 ' : '通过 ') + '微课自检';
+})().catch((e) => { R.fail.push(String(e)); R.done = true; log(`<span class="bad">出错：${e.stack || e}</span>`); });
+</script>
+</html>

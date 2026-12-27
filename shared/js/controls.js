@@ -124,7 +124,7 @@
         x.strokeStyle = 'rgba(255,255,255,.10)'; x.lineWidth = 1; x.beginPath(); x.moveTo(L, Math.round(b) + 0.5); x.lineTo(L + PW, Math.round(b) + 0.5); x.stroke();
         x.strokeStyle = css[ch]; x.globalAlpha = on ? 1 : 0.42; x.lineWidth = on ? 1.4 : 1; x.beginPath(); let pen = false;
         for (let i = 0; i < W; i++) { if (!Number.isFinite(v[i])) { pen = false; continue; } const X = L + (i + 0.5) * sx, yy = b - clamp(v[i] / mx, 0, 1.02) * (b - a); pen ? x.lineTo(X, yy) : x.moveTo(X, yy); pen = true; } x.stroke();
-        x.globalAlpha = 1; x.font = `${0.75 * rem}px ${getVar('--font')}`; x.textBaseline = 'top'; x.fillStyle = css[ch]; x.fillText(names[ch], L + 2, a - lh + 2); x.textAlign = 'right'; x.fillText(`满刻度 ${mx.toFixed(2)} e⁻/入射电子`, L + PW - 2, a - lh + 2); x.textAlign = 'left';
+        x.globalAlpha = 1; x.font = `${0.75 * rem}px ${getVar('--font')}`; x.textBaseline = 'top'; x.fillStyle = css[ch]; x.fillText(p.scan === 'spot' ? `${names[ch]}　光束处 ${E.local[ch ? 'bse' : 'se'].toFixed(3)}` : names[ch], L + 2, a - lh + 2); x.textAlign = 'right'; x.fillText(`满刻度 ${mx.toFixed(2)} e⁻/入射电子`, L + PW - 2, a - lh + 2); x.textAlign = 'left';
       }
       x.font = `${0.75 * rem}px ${getVar('--font')}`; x.fillStyle = '#dfe4e6'; x.fillText('形貌与物相剖面', L + 2, a0 - lh + 2);
       const bx = L + (E.beamPx[0] + 0.5) * sx; x.strokeStyle = getVar('--ebeam'); x.globalAlpha = 0.9; x.lineWidth = 1; x.beginPath(); x.moveTo(bx, 0); x.lineTo(bx, h); x.stroke(); x.globalAlpha = 1;

@@ -4,7 +4,7 @@
 
 **这是教学模拟，不是实验数据。** 图像、分辨率和信噪比只能用来理解趋势，不能用于定量或论文配图。
 
-[在线打开](https://straw-berry123.github.io/my-project/sem/) · [返回总目录](../README.md)
+[在线打开](https://straw-berry123.github.io/virtual-instrument-lab/sem/) · [打开教程目录](https://straw-berry123.github.io/virtual-instrument-lab/sem/#course) · [返回总目录](../README.md)
 
 ## 运行
 
@@ -28,7 +28,9 @@
 - **原子序数**：先选物相 A、B 或 C，再转旋钮，可在 38 种元素中切换。
 - 改变参数后，先用低剂量快速预扫，再按设定剂量重扫，进度显示在图像左下角。
 
-左上角有五个引导实验：棱边效应、SE 与 BSE、电压与深度、分辨率与信噪比、样品倾斜。
+## 教程
+
+左上角的“教程”里有四个单元、十六讲微课：电子束与样品的作用、仪器与成像、衬度、选择测试条件。每讲依次是提问、演示、动手、自测和小结。动手页会检查是否做到，做到后给出说明；答过题的讲次记为已学，进度只保存在本机浏览器。网址末尾加 `#2.3` 可直接打开该讲。
 
 ## 图像是怎么算出来的
 
@@ -62,6 +64,7 @@
 | --- | --- |
 | `node tests/mc-reference.cjs` | CPU 参考程序：逐次散射与合并步长两种算法对照 |
 | `/sem/tests/bench.html` | 显卡版产额，以及图像实测信噪比与统计理论对照 |
+| `/sem/tests/course.html` | 微课自检：结构完整，16 道动手题照答案操作能通过，讲解引用的数值与引擎一致，共 70 项，约半分钟 |
 | `/sem/tests/profile.js` | 在控制台载入后运行 `await semProfile()`，查看各着色器耗时 |
 
 背散射系数 η（10 kV，垂直入射）：
@@ -86,5 +89,5 @@
 | `js/shaders-physics.js` | 电子追踪着色器 |
 | `js/engine.js` | 扫描、成像与统计 |
 | `js/scene.js`、`js/main.js` | 三维场景与交互 |
-| `js/lessons.js` | 引导实验与“模型与局限” |
-| `../shared/` | 与虚拟红外共用：样式、控件、WebGL 封装、样品几何、渲染着色器 |
+| `js/course.js`、`js/about.js` | 微课内容、“模型与局限” |
+| `../shared/` | 与虚拟红外共用：样式、控件、微课框架、WebGL 封装、样品几何、渲染着色器 |

@@ -275,6 +275,7 @@ void main(){
       G.target(this.traj); G.use(this.P.traj, u); G.tri();
       G.target(this.sum); G.use(this.P.summary, Object.assign(u, { uStride: this.NT })); G.tri();
       this.rbSum.request(this.sum, (d) => {
+        if (!this.scanning && this.loc && this.loc.n) return; // 定点时改用累计样本，涨落更小
         let se = 0, bse = 0; const n = this.NT;
         for (let i = 0; i < n; i++) { se += d[0][i * 4 + 3] + d[1][i * 4 + 3]; bse += d[2][i * 4 + 3]; }
         this.local = { se: se / n, bse: bse / n };
@@ -297,20 +298,22 @@ void main(){
       G.blend(null);
     }
 
-    /* 光束停驻处的信号来源范围：累计真实几何下的出射位置与 BSE 最大深度 */
+    /* 光束停驻处的信号来源范围：累计真实几何下的产额、出射位置与 BSE 最大深度 */
     localRange_(u) {
       const G = this.G, L = this.land, key = [this.version, ...L.map((v) => v.toFixed(2))].join();
-      if (key !== this.locKey) { this.locKey = key; this.loc = { se: [], bse: [], dep: [], n: 0 }; this.range = null; }
+      if (key !== this.locKey) { this.locKey = key; this.loc = { se: [], bse: [], dep: [], n: 0, y: [0, 0] }; this.range = null; }
       if (this.scanning || this.rbLoc.busy || this.loc.n >= 24) return;
       const cx = this.F.x, at = [...L];
       G.target(this.sumB); G.use(this.P.summary, Object.assign({}, u, { uSeed: (this.frame * 15485863) >>> 0, uStride: 64 })); G.tri();
       this.rbLoc.request(this.sumB, (d, tag) => {
         if (tag !== this.locKey) return; const q = this.loc; q.n++;
         for (let i = 0; i < 1024; i++) {
+          q.y[0] += d[0][i * 4 + 3] + d[1][i * 4 + 3]; q.y[1] += d[2][i * 4 + 3];
           const j = i * 4, x = (a) => (a[j] - at[0]) * cx[0] + (a[j + 1] - at[1]) * cx[1];
           if (d[0][j + 3] > 0) q.se.push([x(d[0]), d[0][j + 3]]); if (d[1][j + 3] > 0) q.se.push([x(d[1]), d[1][j + 3]]);
           if (d[2][j + 3] > 0) { q.bse.push([x(d[1]), d[2][j + 3]]); q.dep.push([d[3][j], d[2][j + 3]]); }
         }
+        this.local = { se: q.y[0] / (q.n * 1024), bse: q.y[1] / (q.n * 1024) };
         if (q.n % 4 !== 0 && q.n !== 1) return;
         const quant = (a, ps) => { a.sort((m, n) => m[0] - n[0]); let t = 0; for (const v of a) t += v[1]; const o = []; let c = 0, k = 0; for (const v of a) { c += v[1]; while (k < ps.length && c >= ps[k] * t) { o.push(v[0]); k++; } } return o; };
         if (q.bse.length > 12) this.range = { se: quant(q.se, [0.05, 0.95]), bse: quant(q.bse, [0.05, 0.95]), dep: quant(q.dep, [0.9])[0] };
