@@ -1,0 +1,42 @@
+/* 透射电镜的专用样式；面板、按键、旋钮、表头沿用 ../shared/css/instrument.css
+ * 三种颜色贯穿全页：冰蓝为透射束，琥珀为衍射束，荧光绿为荧光屏 */
+:root { --bf: #9cc0ff; --df: #ffb245; --ph: #a6f0a0; --accent: var(--ph); --accent-hi: #c6f7c1; --accent-ink: #0f2410; --accent-deep: #2f6b2c; --accent-dark: #265724; --accent-bg: rgba(166,240,160,.20); --card-b: 1.5rem; }
+.tem #chamber :focus-visible, .tem #screen:focus-visible { outline-color: var(--ph); }
+.tem .seg button[aria-pressed="true"] { background: rgba(166,240,160,.18); }
+.tem #boot #bootArc { stroke: var(--ph); } .tem #boot .v circle { fill: var(--ph); stroke: none; }
+.tem #labels .bf b, .tem .bf { color: var(--bf); } .tem #labels .df b, .tem .df { color: var(--df); } .tem #labels .ph b, .tem .ph { color: var(--ph); }
+.ov { text-decoration: overline; }
+.tem .keyset button[aria-checked="true"] { --led: #4fae48; }
+.tem #apKeys button[data-v="bf"][aria-checked="true"] { --led: #5f8dff; } .tem #apKeys button[data-v="df"][aria-checked="true"] { --led: #ef8a17; }
+.tem .keyset button:disabled { cursor: default; color: #8b918e; }
+.tem #keys .keyset button { padding-left: .35rem; padding-right: .35rem; }
+
+/* 监视器：图像、数据栏、互补平面小图与曲线 */
+.tem #screen.pan { cursor: grabbing; } .tem #screen .tag { font-variant-numeric: tabular-nums; } .tem #screen .right { text-align: right; line-height: 1.35; font-weight: 400; } .tem #screen .right b { font-weight: 600; }
+.tem #scope { display: flex; background: none; }
+#mini { position: relative; flex: none; height: 100%; aspect-ratio: 4 / 3; max-width: 46%; padding: 0; border-right: 1px solid #2a2f32; border-radius: 0 0 0 .45rem; box-shadow: inset 0 0 0 1px #0c0e0f; }
+#mini:hover { box-shadow: inset 0 0 0 .12rem rgba(166,240,160,.55); } #mini:focus-visible { outline-offset: -3px; outline-color: var(--ph); }
+#miniT { position: absolute; left: .5rem; top: .3rem; font-size: .75rem; font-weight: 600; color: #fff; text-shadow: 0 0 .3rem #000, 0 0 .1rem #000; }
+.tem #scopeCanvas { position: relative; inset: auto; flex: 1; min-width: 0; height: 100%; background: #0c0e0f; border-radius: 0 0 .45rem 0; }
+
+#over { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; border-radius: inherit; } #over[hidden] { display: none; }
+#bOver { position: absolute; right: .55rem; bottom: .5rem; padding: .2rem .6rem; border-radius: .25rem; font-size: .75rem; color: #dfe4e6; background: rgba(14,16,18,.72); box-shadow: 0 0 0 1px rgba(255,255,255,.16); } #bOver[hidden] { display: none; } #bOver:hover { background: rgba(40,44,47,.92); } #bOver[aria-pressed="true"] { color: #1c1204; background: var(--df); }
+
+/* 控制台 */
+.tem #console { grid-template-columns: auto auto auto minmax(0, 1fr); padding-right: 1.1rem; }
+.tem .bank { padding: 0 .95rem; } .tem .bank:first-child { padding-left: 0; } .tem .bank:last-child { padding-right: 0; }
+.tem .bank .row { gap: .7rem; } .tem .knob .out { font-size: 1.1rem; }
+.specs { display: flex; flex-direction: column; gap: .12rem; width: 10.4rem; }
+.specs button { display: flex; align-items: center; gap: .5rem; padding: .2rem .55rem .2rem .35rem; font-size: .8rem; line-height: 1.35; border-radius: .25rem; text-align: left; white-space: nowrap; color: var(--ink-2); }
+.specs button i { flex: none; width: 1.5rem; height: 1.15rem; border-radius: .15rem; font: 600 .7rem/1.15rem var(--font); text-align: center; color: #15181a; background: var(--tone); box-shadow: inset 0 0 0 1px rgba(0,0,0,.35); }
+.specs button:hover { background: rgba(255,255,255,.4); } .specs button[aria-checked="true"] { color: var(--ink); font-weight: 600; background: #eef0ec; box-shadow: 0 0 0 1px #8d938f; }
+.pick { display: block; font-size: .75rem; line-height: 1.25; color: var(--ink-2); margin-top: .3rem; }
+.pick select { display: block; width: 100%; height: 1.75rem; margin-top: .08rem; padding: 0 1.2rem 0 .45rem; font: 600 .8rem/1 var(--font); color: var(--ink); border: 0; border-radius: .25rem; appearance: none; background: #eef0ec url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='m1 1 4 4 4-4' fill='none' stroke='%23464e51' stroke-width='1.5'/%3E%3C/svg%3E") right .45rem center/.6rem no-repeat; box-shadow: 0 0 0 1px #8d938f, inset 0 1px 0 #fff; cursor: pointer; }
+.pick select:hover { background-color: #fff; } .pick select option { color: #1f2426; background: #fff; }
+.tem .swap { display: grid; } .tem .swap > * { grid-area: 1 / 1; }
+.tem #bankResult .row { flex-direction: column; justify-content: center; align-items: stretch; gap: .3rem; } .tem #bankResult h2 { display: none; } .tem #bankResult { padding-top: .1rem; }
+.tem .meter { flex: 0 1 auto; width: 100%; max-width: 13.5rem; margin-left: auto; } .tem .meter .face { padding: .24rem; } .tem .meter p { margin-top: .1rem; font-size: .75rem; } .tem .meter svg { height: 4.7rem; } .tem .meter p span { overflow: hidden; text-overflow: ellipsis; }
+
+.tem #about { color-scheme: light; } #about table { border-collapse: collapse; font-size: .88rem; margin-top: .4rem; } #about td, #about th { padding: .2rem 1.4rem .2rem 0; text-align: left; border-top: 1px solid #cdd0cc; font-variant-numeric: tabular-nums; } #about th { font-weight: 600; border-top: 0; }
+.tem.stack #bankResult .row { flex-direction: row; } .tem.stack .meter { margin: 0; } .tem.stack #scope { height: 12rem; } .tem.stack #mini { max-width: 50%; }
+.tem.stack button[data-k="labels"] { display: none; } /* 窄屏不显示标注 */

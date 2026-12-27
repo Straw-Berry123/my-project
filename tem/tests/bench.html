@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<title>透射电镜成像引擎自检</title>
+<style>body{background:#111;color:#ccc;font:13px/1.6 Consolas,"Microsoft YaHei UI",monospace;margin:16px}pre{white-space:pre-wrap;margin:0}b{color:#fff}.bad{color:#ff8a75}canvas{width:16px}</style>
+<pre id="log"></pre><canvas id="gl" width="16" height="16"></canvas>
+<script src="../../shared/js/gl.js"></script>
+<script src="../js/physics.js"></script>
+<script src="../js/specimens.js"></script>
+<script src="../js/shaders-wave.js"></script>
+<script src="../js/engine.js"></script>
+<script>
+/* 显卡上的计算对照双精度 CPU 计算与解析结果。需经本地服务器打开，约十秒，结果在 window.result。 */
+const out = document.getElementById('log'), R = (window.result = { pass: 0, fail: [], done: false }), T = TEM, PI = Math.PI;
+const log = (h) => out.insertAdjacentHTML('beforeend', h + '\n'), title = (t) => log(`\n<b>${t}</b>`), ok = (t, c, d = '') => { c ? R.pass++ : R.fail.push(t); log(`${c ? '通过' : '<span class="bad">不符</span>'}  ${t}${d ? '  ' + d : ''}`); };
+const tick = () => new Promise((r) => setTimeout(r));
+(async () => {
+  const G = new SEM.GL(document.getElementById('gl')), E = (window.E = new T.Engine(G)), gl = G.gl; let t0 = performance.now(); await G.ready(); log(`${G.renderer}\n着色器编译 ${(performance.now() - t0).toFixed(0)} ms`); E.still = true;
+  const settle = async (max = 4000) => { let i = 0; for (; i < max; i++) { E.step(0.016); await tick(); if (i > 3 && !E.busy) break; } E.count(); return i; };
+  const read = (f, a = 0) => { const d = new Float32Array(f.w * f.h * 4); gl.bindFramebuffer(gl.FRAMEBUFFER, f.fb); gl.readBuffer(gl.COLOR_ATTACHMENT0 + a); gl.readPixels(0, 0, f.w, f.h, gl.RGBA, gl.FLOAT, d); gl.readBuffer(gl.COLOR_ATTACHMENT0); return d; };
+  const load = async (o) => { E.set({ spec: o.spec, ...E.preset(o.spec), kv: 200, cs: 1.2, dose: 400, mode: 'img', ...o }); return settle(); };
+
+  title('多束动力学：显卡逐像素计算对照 CPU 双精度');
+  for (const o of [{ spec: 'x', alpha: 0, beta: 0, t: 60 }, { spec: 'x', alpha: 6, beta: -4, t: 150, kv: 300 }, { spec: 'x', alpha: -3, beta: 1.5, t: 200, kv: 100 }]) {
+    await load(o); const s = E.spec, I = E.foil, d = I.R[2]; let worst = 0, n = 0, wt = 0;
+    for (const q of [[0, 0], [-900, 500], [400, -300], [-300, -700], [800, 700], [-1200, -200]]) {
+      E.drawFoil(E.sel, [q[0], q[1], 0.02, 0.02]); const k = (16 * 32 + 16) * 4, g = [0, 1, 2, 3].flatMap((a) => [...read(E.sel, a).slice(k, k + 4)]), aux = read(E.sel, 4).slice(k, k + 4);
+      const B = I.grains[0].B, h = T.foil.thick(s, ...q, E.params.t), w = T.foil.bend(s, ...q), ds = B.map((b) => { const c = T.bendCoef(b.g0, d); return c[0] * w[0] + c[1] * w[1]; }), J = T.exitBeams(s.X, B, E.params.kv, h / d[2], ds);
+      for (let i = 0; i < B.length; i++) { worst = Math.max(worst, Math.abs(g[i] - J[i])); n++; } wt = Math.max(wt, Math.abs((aux[3] * d[2]) / h - 1));
+    }
+    ok(`${E.params.kv} kV，α = ${o.alpha}°，厚 ${o.t} nm`, worst < 0.02, `${n} 个强度，最大差 ${worst.toFixed(4)}（以入射强度为 1）；厚度最大差 ${(wt * 100).toFixed(2)}%`);
+  }
+
+  title('多层法对照多束动力学：完整硅晶体 [110]，无吸收');
+  {
+    const s = T.specimens.si, X = s.X, keep = { columns: s.columns, oxide: s.oxide, kappa: X.kappa, box: E.box, V: X.V }, pz = X.a * Math.SQRT1_2, W = [0, 0, 28 * pz, 16 * X.a]; X.kappa = 0; s.oxide = 99; E.box = () => W;
+    const cell = []; for (const b of X.basis) for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (let k = -1; k < 2; k++) { const p = T.app3(s.O, [(b[0] + i) * X.a, (b[1] + j) * X.a, (b[2] + k) * X.a]); if (p[0] > -1e-6 && p[0] < pz - 1e-6 && p[1] > -1e-6 && p[1] < X.a - 1e-6 && p[2] > -1e-6 && p[2] < pz - 1e-6) cell.push(p); }
+    s.columns = () => { const o = []; for (let i = -15; i < 15; i++) for (let j = -9; j < 9; j++) for (const p of cell) o.push([i * pz + p[0], j * X.a + p[1], p[2]]); return o; };
+    let worst = 0; const rows = [];
+    for (const t of [3.07, 6.14, 12.29, 18.43]) {
+      E.params.spec = ''; await load({ spec: 'si', fov: 9, cx: 0, cy: 0, t }); const nz = Math.round(t / (2 * pz)), d = read(E.psiK), N = T.N, pick = (g) => { const v = T.app3(s.O, g.map((x) => x / X.a)), i = (Math.round(v[0] * W[2]) + N) % N, j = (Math.round(v[1] * W[3]) + N) % N, k = (j * N + i) * 4; return (d[k] ** 2 + d[k + 1] ** 2) / N ** 4; };
+      const Ref = T.beams(X, T.reflections(X, s.O), E.R, 200, 48, 0), J = T.exitBeams(X, Ref, 200, nz * 2 * pz), at = (g) => J[Ref.findIndex((b) => b.h === g[0] && b.k === g[1] && b.l === g[2])], L = [[0, 0, 0], [1, -1, 1], [2, -2, 0], [0, 0, 4]].filter((g) => at(g) !== undefined), c = L.map((g) => [pick(g), at(g)]); worst = Math.max(worst, ...c.map(([a, b]) => Math.abs(a - b))); rows.push(`${(nz * 2 * pz).toFixed(1)} nm：` + c.map(([a, b], i) => `${L[i].join(' ')} ${a.toFixed(3)}/${b.toFixed(3)}`).join('，'));
+    }
+    ok('透射束与主要衍射束的强度（多层法 / 48 束）', worst < 0.04, `最大差 ${worst.toFixed(3)}`); rows.forEach((r) => log('        ' + r)); Object.assign(s, { columns: keep.columns, oxide: keep.oxide }); X.kappa = keep.kappa; E.box = keep.box; E.params.spec = '';
+  }
+
+  title('物镜与计数');
+  {
+    await load({ spec: 'c', fov: 100, cx: 60, cy: 110, df: -900, cs: 0, dose: 8000, mode: 'fft', t: 10 }); for (let i = 0; i < 60; i++) E.count();
+    const N = T.N, f = read(E.pow), px = E.params.fov / E.W, bins = new Float64Array(256), cnt = new Float64Array(256), km = 1 / (2 * px); // 径向平均，找极小值
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const k = Math.hypot((i < N / 2 ? i : i - N) / E.params.fov, (j < N / 2 ? j : j - N) / (E.params.fov * 0.75)), b = Math.floor((k / km) * 256); if (b < 256) { bins[b] += f[(j * N + i) * 4]; cnt[b]++; } }
+    const v = [...bins].map((x, i) => x / Math.max(1, cnt[i])), z = [1, 2, 3].map((n) => Math.sqrt(n / (T.lambda(200) * 900))), got = z.map((k) => { const c = (k / km) * 256; let b = 0, m = 1e9; for (let i = Math.floor(c * 0.9); i <= c * 1.1; i++) if (v[i] < m) { m = v[i]; b = i; } return ((b + 0.5) / 256) * km; });
+    ok('碳膜功率谱的暗环落在传递函数的零点 k = √(n/λΔf)', got.every((k, i) => Math.abs(k / z[i] - 1) < 0.03), got.map((k, i) => `${k.toFixed(3)}/${z[i].toFixed(3)}`).join('，') + ' nm⁻¹');
+    for (const dose of [20, 200, 5000]) { await load({ spec: 'c', fov: 60, cx: 330, cy: 240, dose, df: 0 }); const d = read(E.det); let m = 0, q = 0, n = d.length / 4; for (let i = 0; i < n; i++) { m += d[i * 4]; q += d[i * 4] ** 2; } m /= n; const r = ((q / n - m * m) * dose) / m; ok(`真空处计数噪声，${dose} e⁻/像素`, Math.abs(m - 1) < 0.02 && Math.abs(r - 1) < 0.06, `平均 ${m.toFixed(3)}，方差与泊松分布之比 ${r.toFixed(3)}`); }
+  }
+
+  title('衍射花样');
+  {
+    await load({ spec: 'x', alpha: 0, beta: 0 }); const sp = E.spots.filter((q) => q.d && Math.hypot(q.x, q.y) > 1).sort((a, b) => b.I - a.I).slice(0, 8), near = Math.max(...sp.map((q) => Math.abs((1 / Math.hypot(q.x, q.y)) / T.dhkl(E.spec.X, q.h) - 1))); ok('单晶斑点间距与面间距一致', near < 2e-3, sp.slice(0, 4).map((q) => `(${q.h.join(' ')}) ${(1 / Math.hypot(q.x, q.y)).toFixed(4)} nm`).join('，'));
+    const dp = read(E.dp), ks = E.kScale(), top = sp[0], i = Math.round((top.x / ks[0] + 0.5) * E.W - 0.5), j = Math.round((top.y / ks[1] + 0.5) * E.H - 0.5); let c = [0, 0, 0]; for (let b = -5; b <= 5; b++) for (let a = -5; a <= 5; a++) { const v = dp[((j + b) * E.W + i + a) * 4]; c[0] += v; c[1] += v * (i + a + 0.5); c[2] += v * (j + b + 0.5); } const kx = (c[1] / c[0] / E.W - 0.5) * ks[0], ky = (c[2] / c[0] / E.H - 0.5) * ks[1]; ok('荧光屏上的斑点落在 R = Lλ/d', Math.hypot(kx - top.x, ky - top.y) < 0.05, `偏差 ${(Math.hypot(kx - top.x, ky - top.y) * E.params.L * T.lambda(200)).toFixed(3)} mm`);
+  }
+
+  title('像散与暗场');
+  { await load({ spec: 'cu' }); const m0 = E.stats.mean, s = E.strongest(); ok('默认取向下最强衍射束为 11-1', s.h.join() === '1,1,-1', s.h.join(' ')); E.set({ dark: true, kc: [s.x, s.y] }); await settle(); ok('暗场平均强度低于明场', E.stats.mean > 0.01 && E.stats.mean < m0, `明场 ${m0.toFixed(3)}，暗场 ${E.stats.mean.toFixed(3)}`); }
+
+  title('重算用时（从改变参数到图像完成）');
+  for (const [n, o] of [['铜箔，1.9 µm 视场', { spec: 'cu' }], ['金颗粒，150 nm', { spec: 'au' }], ['金颗粒，15 nm', { spec: 'au', fov: 15 }], ['硅界面，厚 6 nm', { spec: 'si' }], ['硅界面，厚 20 nm', { spec: 'si', t: 20 }], ['碳膜，300 nm', { spec: 'c' }]]) { E.params.spec = ''; const t = performance.now(), k = await load(o); G.gl.finish(); log(`        ${n}：${(performance.now() - t).toFixed(0)} ms，${k} 步`); }
+  R.done = true; log(`\n<b>${R.pass} 项通过，${R.fail.length} 项不符</b>${R.fail.length ? '：' + R.fail.join('；') : ''}`);
+})().catch((e) => { R.fail.push(String(e)); R.done = true; log('<span class="bad">' + e.stack + '</span>'); });
+</script>
+</html>

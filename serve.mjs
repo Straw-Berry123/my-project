@@ -22,4 +22,4 @@ createServer(async (req, res) => {
     res.writeHead(200, { 'content-type': (types[extname(file)] || 'application/octet-stream') + '; charset=utf-8', 'cache-control': 'no-store' });
     res.end(body);
   } catch { res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }); res.end('404'); }
-}).listen(port, '127.0.0.1', () => console.log(`虚拟扫描电镜    http://localhost:${port}/sem/\n虚拟傅里叶红外  http://localhost:${port}/ftir/`));
+}).listen(port, '127.0.0.1', () => console.log(`虚拟扫描电镜    http://localhost:${port}/sem/\n虚拟透射电镜    http://localhost:${port}/tem/\n虚拟傅里叶红外  http://localhost:${port}/ftir/`));
