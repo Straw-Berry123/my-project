@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<title>微课自检</title>
+<style>body{background:#111;color:#ccc;font:13px/1.55 Consolas,"Microsoft YaHei UI",monospace;margin:16px}pre{white-space:pre-wrap;margin:0}b{color:#fff}.bad{color:#ff8a75}iframe{position:fixed;right:12px;bottom:12px;width:480px;height:300px;border:1px solid #333}</style>
+<pre id="log"></pre>
+<iframe src="../index.html" title="虚拟 X 射线衍射仪"></iframe>
+<script>
+/* 微课自检：结构是否完整；每道动手题在操作之前不通过、照 sol 操作之后通过；讲解引用的数值是否与引擎算出的一致。
+ * 需经本地服务器打开。约一分钟，结果在 window.result。 */
+const out = document.getElementById('log'), R = (window.result = { pass: 0, fail: [], done: false });
+const log = (h) => { out.insertAdjacentHTML('beforeend', h + '\n'); }, title = (t) => log(`\n<b>${t}</b>`);
+const ok = (t, c, d = '') => { c ? R.pass++ : R.fail.push(t); log(`${c ? '通过' : '<span class="bad">不符</span>'}  ${t}${d ? '  ' + d : ''}`); };
+const num = (v) => (Math.abs(v) >= 1000 ? v.toFixed(0) : +v.toPrecision(5)), near = (t, v, e, tol) => ok(t, Math.abs(v - e) <= tol, `讲解 ${e}，实测 ${num(v)}`);
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+(async () => {
+  const W = document.querySelector('iframe').contentWindow; while (!W.xrd) await wait(50); await W.xrd.run(3);
+  const { xrd, XRD: X } = W, { E } = xrd, C = xrd.course, D = { ...X.Lab.defaults(), ...E.preset('si') }, only = new URLSearchParams(location.search).get('only'); // ?only=5.2 只测一讲，?only=1,2 只测第一、二单元
+  localStorage.removeItem('xrd.course.test'); C.key = 'xrd.course.test'; xrd.R.render = xrd.R.present = () => {}; // 不改动使用者的学习进度；停用三维渲染
+
+  title('结构');
+  const views = ['gonio', 'cell', 'bragg', 'recip', 'film'], modes = ['scan', 'film', 'hkl', 'tube'], tabs = ['peak', 'match', 'quant', 'lat', 'wh', 'stress', 'pole', 'idx', 'layer', 'abs', 'F', 'f', 'lp'], bad = [], need = (l, c, t) => { if (!c) bad.push(`${l.id} ${t}`); };
+  for (const l of C.lessons) {
+    need(l, l.name && l.sec && l.ask, '标题、节次或提问'); need(l, l.steps.length === 3, '演示页数'); need(l, l.sum.length >= 3, '小结');
+    need(l, l.quiz.a.length >= 3 && l.quiz.k < l.quiz.a.length && l.quiz.why, '自测'); need(l, l.task.test && l.task.sol && l.task.done, '动手');
+    for (const s of [...l.steps, l.task]) need(l, s.title && s.text && modes.includes(s.mode || 'scan') && (!s.view || views.includes(s.view)) && (!s.tab || tabs.includes(s.tab)) && X.samples[s.set.sample] && Object.keys(s.set).every((k) => k in D), `“${s.title}”`);
+  }
+  ok('七个单元、三十四讲，各部分齐全', C.course.units.length === 7 && C.lessons.length === 34 && !bad.length, bad.join('；'));
+
+  title('动手题');
+  const now = () => W.performance.now(), until = async (f, max) => { const t = now(); while (!f() && now() - t < max) await xrd.run(3); W.xrdHold = true; return f(); };
+  for (const [i, l] of C.lessons.entries()) {
+    if (only && !only.split(',').some((k) => l.id === k || l.id.split('.')[0] === k)) continue;
+    C.go(i, 1 + l.steps.length); const n = C.now; await until(() => n.since && now() - n.since > 900 && !E.busy, 12000); const early = n.ok; typeof l.task.sol === 'function' ? l.task.sol(xrd) : xrd.user(l.task.sol);
+    const good = await until(() => n.ok, 12000); ok(`${l.id} ${l.name}`, !early && good, early ? '未操作就已通过' : good ? '' : '照答案操作后没有通过'); C.go(i, 2 + l.steps.length); C.answer(l.quiz.k);
+  }
+  if (!only) ok('答题后记为已学', C.learnt.size === 34); C.end(); localStorage.removeItem('xrd.course.test');
+
+  /* 某讲第 k 步对应的实验，与界面使用同一个计算模型；k 为 0 时取动手题照答案操作后的状态 */
+  const L = Object.fromEntries(C.lessons.map((l) => [l.id, l])), lab = (id, o = {}, v) => { const l = new X.Lab(id); l.set(o); if (v) l.view(v); l.settle(); return l; };
+  const at = (id, k, o = {}) => { const s = L[id].steps[k - 1]; return lab(s.set.sample, { ...s.set, ...o }, s.chosen ? { chosen: s.chosen } : null); }, pk = (l, h) => l.A.peaks.find((p) => p.ref && !p.beta && p.ref.h.join('') === h) || {};
+  const ref = (id, k, n) => { const s = L[id].steps[k - 1]; return lab(s.set.sample, { ...s.set, ...s.refs[n][0] }); }, cu = X.phase('cu'), Cu = X.targets.Cu, F = (id, ...h) => Math.sqrt(X.phase(id).F2(h, Cu.i, 0)), main = (l) => l.A.peaks.filter((p) => !p.beta).reduce((a, b) => (b.h > a.h ? b : a)), pb = (l) => { const p = main(l), b = l.pat.bg[Math.round((p.x - l.P.start) / l.P.step)] * l.P.time; return [p.h / Math.max(0.3, b), b]; }, err = (l) => 1 / Math.sqrt(Math.max(...l.raw));
+  const T = (id, k) => X.tube(at(id, k).P), line = (id, k) => { const t = T(id, k); return t.base * t.a; }, one = (h, lam) => X.tth(cu.d(h), lam || Cu.am), hc = 1.239842, RAD = Math.PI / 180;
+
+  title('第一单元引用的数值');
+  near('1.1 20 kV 短波限 nm', hc / 20, 0.0620, 5e-5); near('1.1 40 kV 短波限 nm', hc / 40, 0.0310, 5e-5); near('1.1 0.025 nm 所需管电压', hc / 0.025, 50, 0.5); near('1.1 电流减到四分之一，强度之比', line('1.1', 3) / line('1.1', 2), 0.25, 1e-6);
+  { const f = (k) => { const s = X.tubeSpec(at('1.1', k).P, 400); return s; }; ok('1.1 最强处向短波移动', (() => { const p = (s) => { let m = 0, x = 0; s.y.forEach((v, i) => { if (v > m && !(Math.abs(s.lam[i] - Cu.am) < 0.03 || Math.abs(s.lam[i] - Cu.b) < 0.03)) { m = v; x = s.lam[i]; } }); return x; }; return p(f(2)) < p(f(1)); })()); }
+  near('1.2 铜的激发电压 kV', Cu.k, 8.98, 0.005); near('1.2 钼的激发电压 kV', X.targets.Mo.k, 20, 0.05); near('1.2 铜 Kα nm', Cu.am / 10, 0.15419, 1e-5); near('1.2 铜 Kβ nm', Cu.b / 10, 0.13922, 1e-5); near('1.2 钼 Kα nm', X.targets.Mo.am / 10, 0.07107, 1e-5); near('1.2 Kα 与 Kβ 强度之比', T('1.2', 2).a / T('1.2', 2).b, 8, 0.6); ok('1.2 8 kV 时没有特征谱', !(line('1.2', 1) > 0));
+  near('1.3 镍的 K 吸收限 nm', hc / X.el.Ni.K, 0.1488, 5e-5); near('1.3 吸收限处的突变倍数', X.muAt('Ni', 1.487) / X.muAt('Ni', 1.489), 8, 0.6); near('1.3 镍片透过 Kα', X.filterT('Ni', Cu.am), 0.44, 0.005); near('1.3 镍片透过 Kβ', X.filterT('Ni', Cu.b), 0.006, 6e-4); near('1.3 钴 Kα nm', X.targets.Co.am / 10, 0.17903, 1e-5); near('1.3 钴 Kβ nm', X.targets.Co.b / 10, 0.16208, 1e-5); ok('1.3 铁的吸收限在钴的 Kβ 与 Kα 之间', hc * 10 / X.el.Fe.K > X.targets.Co.b && hc * 10 / X.el.Fe.K < X.targets.Co.am);
+  near('1.4 铜 Kα 光子能量 keV', hc * 10 / Cu.a1, 8.05, 0.005); near('1.4 钴 Kα 光子能量 keV', hc * 10 / X.targets.Co.a1, 6.93, 0.005); near('1.4 铁的 K 吸收限 keV', X.el.Fe.K, 7.11, 0.005); near('1.4 钴的 K 吸收限 keV', X.el.Co.K, 7.71, 0.005);
+  { const [a, b, c] = [1, 2, 3].map((k) => pb(at('1.4', k))); near('1.4 铜靶峰背比', a[0], 7.6, 0.3); near('1.4 铜靶背底计数', a[1], 2500, 60); ok('1.4 钴靶峰背比在 1000 以上', b[0] > 1000, num(b[0])); near('1.4 钴靶背底计数', b[1], 60, 5); near('1.4 单色器峰背比', c[0], 600, 60); }
+
+  title('第二单元引用的数值');
+  near('2.1 铜的晶胞边长 nm', cu.cell[0] / 10, 0.3615, 5e-5); ok('2.1 每个晶胞的原子数', cu.sites.length === 4 && X.phase('fe').sites.length === 2); near('2.1 岩盐的晶胞边长 nm', X.phase('nacl').cell[0] / 10, 0.5640, 5e-5); near('2.1 一粒食盐的原子数，10¹⁸', 8 / (X.phase('nacl').V * 1e-21) * 0.03 / 1e18, 1.3, 0.5);
+  near('2.3 铜 (111) nm', cu.d([1, 1, 1]) / 10, 0.2087, 5e-5); near('2.3 铜 (311) nm', cu.d([3, 1, 1]) / 10, 0.1090, 5e-5); near('2.3 金红石 (110) nm', X.phase('rut').d([1, 1, 0]) / 10, 0.3248, 5e-5); near('2.3 金红石 (101) nm', X.phase('rut').d([1, 0, 1]) / 10, 0.2487, 5e-5); near('2.3 金红石 a nm', X.phase('rut').cell[0] / 10, 0.4594, 5e-5); near('2.3 金红石 c nm', X.phase('rut').cell[2] / 10, 0.2959, 5e-5); near('2.3 铜 (220) nm', cu.d([2, 2, 0]) / 10, 0.128, 3e-4);
+
+  title('第三单元引用的数值');
+  { const l = lab('nacl', { hkl: [2, 0, 0] }), m = (th) => { l.set({ th }); return l.plane.m; }; near('3.1 10° 时的光程差', m(10), 0.64, 0.005); near('3.1 15.87° 时的光程差', m(15.87), 1, 0.001); near('3.1 22° 时的光程差', m(22), 1.37, 0.005); near('3.1 33.15° 时的光程差', m(33.15), 2, 0.003); }
+  near('3.2 铜 Kα 半波长 nm', Cu.am / 20, 0.0771, 5e-5); near('3.2 钼 Kα 半波长 nm', X.targets.Mo.am / 20, 0.0355, 5e-5); { const l = at('3.2', 1); ok('3.2 铜靶测铁有六条', l.A.peaks.map((p) => p.ref && p.ref.h.join('')).join() === '110,200,211,220,310,222'); const n = at('3.2', 2).A.peaks.filter((p) => !p.beta).length; ok('3.2 钼靶测铁有近二十条', n >= 17 && n <= 20, `${n} 条`); const c = lab('fe', L['3.2'].task.set); ok('3.2 铬靶测铁只有三条', c.A.peaks.filter((p) => !p.beta).length === 3); near('3.2 铁 (310) nm', X.phase('fe').d([3, 1, 0]) / 10, 0.0906, 5e-5); near('3.2 钴靶 310 的位置', X.tth(X.phase('fe').d([3, 1, 0]), X.targets.Co.a1), 161, 0.5); near('3.2 铜靶 310 的位置', X.tth(X.phase('fe').d([3, 1, 0]), Cu.am), 116, 0.6); }
+  near('3.3 岩盐 {200} 的布拉格角', X.tth(X.phase('nacl').d([2, 0, 0]), Cu.am) / 2, 15.87, 0.01);
+  { const l = at('3.4', 1), b = [...l.film.spots].sort((p, q) => q.I - p.I)[0], h = b.h.map(Math.abs).sort().join(''); ok('3.4 最强的斑点为 113 类', h === '113', h); near('3.4 113 斑点的波长 nm', b.l / 10, 0.0987, 1e-4); }
+  { const H = (id) => X.geo.R * Math.tan(Math.asin(Cu.am / X.phase(id).cell[2])); near('3.5 岩盐第一层线高 mm', H('nacl'), 16.28, 0.01); near('3.5 金红石第一层线高 mm', H('rut'), 35.0, 0.05); }
+  near('3.6 铝 111 环的半径 mm', X.geo.D * Math.tan(X.tth(X.phase('al').d([1, 1, 1]), X.targets.Mo.am) * RAD), 18.9, 0.05); near('3.6 铝 111 环的 2θ', X.tth(X.phase('al').d([1, 1, 1]), X.targets.Mo.am), 17.5, 0.05); near('3.6 圆筒底片每度的弧长 mm', X.geo.R * RAD, 1, 0.001); ok('3.6 铜的 sin²θ 之比', [[1, 1, 1], [2, 0, 0], [2, 2, 0], [3, 1, 1], [2, 2, 2]].map((h) => Math.round(3 * (cu.d([1, 1, 1]) / cu.d(h)) ** 2)).join() === '3,4,8,11,12');
+
+  title('第四单元引用的数值');
+  { const f = (...h) => X.f0('Cu', 1 / (4 * cu.d(h) ** 2)); near('4.1 铜 f(0)', X.f0('Cu', 0), 29, 0.05); near('4.1 111 处的 f', f(1, 1, 1), 22.1, 0.05); near('4.1 331 处的 f', f(3, 3, 1), 11.5, 0.05); ok('4.1 0.105 nm 处 f 降到一半', Math.abs(X.f0('Cu', 1 / (4 * 1.05 ** 2)) / 29 - 0.5) < 0.01); const c = X.phase('wc').d([1, 0, 0]); ok('4.1 钨与碳的强度贡献相差上百倍', (X.f0('W', 1 / 4 / c / c) / X.f0('C', 1 / 4 / c / c)) ** 2 > 200); }
+  near('4.2 铁 (100) 间距 nm', X.phase('fe').d([1, 0, 0]) / 10, 0.2866, 1e-4); near('4.2 铁 |F(100)|', F('fe', 1, 0, 0), 0, 1e-6); near('4.2 铁 |F(110)|', F('fe', 1, 1, 0), 35.2, 0.05); near('4.2 铜 |F(110)|', F('cu', 1, 1, 0), 0, 1e-6);
+  near('4.3 硅 |F(200)|', F('si', 2, 0, 0), 0, 1e-6); near('4.3 硅 |F(220)|', F('si', 2, 2, 0), 71.7, 0.05); near('4.3 岩盐 |F(111)|', F('nacl', 1, 1, 1), 19.0, 0.05); near('4.3 岩盐 |F(200)|', F('nacl', 2, 0, 0), 87.4, 0.05); { const l = lab('kcl', { time: 2 }), c = X.card('kcl', 'Cu').lines, m = Math.max(...c.map((q) => q.I)), q = c.find((q) => q.h.join('') === '111'); void l; ok('4.3 钾盐 111 不足最强线的 1%', !q || q.I / m < 0.01, q ? `${((100 * q.I) / m).toFixed(2)}%` : '低于列出的下限'); }
+  { const l = at('4.4', 2); near('4.4 超点阵线 100 的位置', pk(l, '100').x, 23.7, 0.05); near('4.4 超点阵线 110 的位置', pk(l, '110').x, 33.8, 0.05); near('4.4 有序 |F(100)|', F('cu3au', 1, 0, 0), 44.2, 0.05); near('4.4 无序 |F(100)|', F('cu3aud', 1, 0, 0), 0, 1e-6); }
+  near('4.5 角因子 111', X.lp(one([1, 1, 1])), 12.1, 0.05); near('4.5 角因子 200', X.lp(one([2, 0, 0])), 8.5, 0.05); near('4.5 角因子 420', X.lp(one([4, 2, 0])), 6.1, 0.06); near('4.5 |F| 之差', 1 - F('cu', 2, 0, 0) / F('cu', 1, 1, 1), 0.067, 0.003); near('4.5 311 的位置', one([3, 1, 1]), 90, 0.1); { const l = lab('cu', { end: 147 }), a = pk(l, '111').I, b = pk(l, '200').I, c = pk(l, '220').I, d = pk(l, '311').I; ok('4.5 111 比 200 强一倍多', a / b > 2 && a / b < 2.6, num(a / b)); ok('4.5 311 与 220 的强度接近', d / c > 0.7 && d / c < 1.1, num(d / c)); near('4.5 311 与 111 的 |F|² 之比', (F('cu', 3, 1, 1) / F('cu', 1, 1, 1)) ** 2, 0.4, 0.01); let m = 0, x = 0; for (let t = 60; t < 150; t += 0.5) if (!m || X.lp(t) < m) { m = X.lp(t); x = t; } near('4.5 角因子最小处', x, 100, 5); }
+
+  title('第五单元引用的数值');
+  { const rad = (t) => 185 / (2 * Math.sin((t / 2) * RAD)), len = (ds, t) => (185 * ds * RAD) / Math.sin((t / 2) * RAD); near('5.1 30° 时聚焦圆半径 mm', rad(30), 357, 1); near('5.1 95° 时聚焦圆半径 mm', rad(95), 125, 1); near('5.1 1° 狭缝在 10° 的照射长度 mm', len(1, 10), 37, 0.2); near('5.1 0.5° 狭缝在 10° 的照射长度 mm', len(0.5, 10), 18.5, 0.1); }
+  { const n = (l) => { const { x, y } = l.pat, m = Math.max(...y); let c = 0; for (let i = 1; i < y.length - 1; i++) if (x[i] > 67.4 && x[i] < 68.7 && y[i] > y[i - 1] && y[i] >= y[i + 1] && y[i] > 0.1 * m) c++; return c; }, a = at('5.2', 1), b = at('5.2', 2), c = at('5.2', 3), M = (l) => Math.max(...l.pat.y); ok('5.2 0.15 mm 时看到五个峰', n(a) === 5, `${n(a)} 个`); ok('5.2 0.6 mm 时连成一片', n(b) < 5, `${n(b)} 个`); near('5.2 两者最高强度之比', M(b) / M(a), 2.9, 0.2); const tail = (l) => { let s = 0; l.pat.x.forEach((x, i) => { if (x > 67.3 && x < 67.6) s += l.pat.y[i] - l.pat.bg[i]; }); return s / M(l); }; ok('5.2 4° 狭缝时峰拖向低角', tail(c) > 1.5 * tail(a), `${num(tail(a))} → ${num(tail(c))}`); }
+  { const [a, b, c] = [1, 2, 3].map((k) => at('5.3', k)); near('5.3 0.02 s 的误差', err(a), 0.18, 0.02); near('5.3 0.02 s 的最高计数', Math.max(...a.raw), 30, 6); ok('5.3 0.02 s 没有找到峰', a.A.peaks.length === 0); near('5.3 0.5 s 的误差', err(b), 0.036, 0.002); near('5.3 0.5 s 的计数', Math.max(...b.raw), 750, 80); near('5.3 阵列探测器的计数', Math.max(...c.raw), 25000, 800); near('5.3 阵列探测器的误差', err(c), 0.006, 6e-4); near('5.3 全程时间 min', X.scanTime(c.P) / 60, 25, 0.5); near('5.3 0.02 s 的时间 min', X.scanTime(a.P) / 60, 1, 0.1); }
+  { const x = (l, h) => pk(l, h).x, a = at('5.4', 1), b = at('5.4', 2), c = at('5.4', 2, L['5.4'].task.set); near('5.4 对准时 111 的位置', x(a, '111'), 28.42, 0.005); near('5.4 标准值', X.tth(5.431144 / Math.sqrt(3), 1.5405929), 28.44, 0.005); near('5.4 高 0.3 mm', x(b, '111'), 28.60, 0.006); near('5.4 低 0.24 mm', x(c, '111'), 28.28, 0.006); near('5.4 511 的移动', x(b, '511') - x(a, '511'), 0.13, 0.008); near('5.4 点阵参数的偏差', 1 - X.dOf(x(b, '111'), Cu.a1) / X.dOf(x(a, '111'), Cu.a1), 0.006, 5e-4); }
+  { const a = at('5.5', 1), b = at('5.5', 2), p = a.A.peaks.find((q) => q.beta); near('5.5 Kβ 小峰的位置', p.x, 25.6, 0.05); near('5.5 Kβ 小峰的强度', p.I, 10, 0.7); near('5.5 镍片后主峰之比', main(b).h / main(a).h, 0.44, 0.01); const s = (h) => X.tth(X.phase('si').d(h), Cu.a2) - X.tth(X.phase('si').d(h), Cu.a1); near('5.5 111 处双线相距', s([1, 1, 1]), 0.07, 0.005); near('5.5 137° 处双线相距', s([5, 3, 3]), 0.73, 0.005); near('5.5 双线波长之差', Cu.a2 / Cu.a1 - 1, 0.0025, 5e-5); }
+
+  title('第六单元引用的数值');
+  { const l = at('6.1', 1), p = [...l.A.peaks].filter((q) => !q.beta).sort((a, b) => b.I - a.I); near('6.1 第一强线 d nm', p[0].d / 10, 0.3156, 1.5e-4); near('6.1 第二强线 d nm', p[1].d / 10, 0.1932, 1e-4); near('6.1 第三强线 d nm', p[2].d / 10, 0.1647, 1e-4); near('6.1 第二强线强度', p[1].I, 95, 1.5); near('6.1 第三强线强度', p[2].I, 28, 1.5); const h = l.hits[0]; ok('6.1 检索第一位是萤石，5 条全中', h.id === 'caf2' && h.n === 5 && h.of === 5, `${h.id} ${h.n}/${h.of}`); }
+  { const a = at('6.2', 1), b = at('6.2', 2), c = at('6.2', 3); ok('6.2 约三十条衍射线', Math.abs(a.A.peaks.length - 30) <= 2, `${a.A.peaks.length} 条`); ok('6.2 首位是氧化锌，10 条全中', a.hits[0].id === 'zno' && a.hits[0].n === 10 && a.hits[0].of === 10); ok('6.2 选定后刚玉与方镁石在前', b.hits.filter((h) => h.id !== 'zno').slice(0, 2).map((h) => h.id).sort().join() === 'cor,mgo'); ok('6.2 两种之后仍有未归属的线', c.left.length > 0 && lab('x2', {}, { chosen: ['zno', 'cor', 'mgo'] }).left.length === 0, `还有 ${c.left.length} 条`); }
+  { const q = (l, id) => { return l.qt.find((r) => r.id === id); }, a = at('6.3', 1), A = q(a, 'ana'), B = q(a, 'rut'); near('6.3 积分强度之比', A.area / B.area, 5.5, 0.15); near('6.3 锐钛矿的 K', A.K, 4.89, 0.01); near('6.3 金红石的 K', B.K, 3.57, 0.01); near('6.3 锐钛矿含量', A.w, 0.8, 0.01); const c = at('6.3', 3); near('6.3 氧化锌含量', q(c, 'zno').w, 0.45, 0.01); near('6.3 刚玉含量', q(c, 'cor').w, 0.35, 0.01); near('6.3 方镁石含量', q(c, 'mgo').w, 0.2, 0.01); const d = lab('x3', {}, { chosen: ['rut', 'cal'] }); near('6.3 未知粉末丙中的金红石', q(d, 'rut').w, 0.6, 0.01); }
+  { const g = at('6.4', 1), z = at('6.4', 2), i = g.pat.y.indexOf(Math.max(...g.pat.y)), hy = g.pat.y[i] - g.pat.bg[0]; near('6.4 晕的位置', g.pat.x[i], 22, 1); ok('6.4 石英主峰高出玻璃晕四十倍', Math.abs(Math.max(...z.pat.y) / hy - 40) < 4, num(Math.max(...z.pat.y) / hy)); near('6.4 高密度聚乙烯结晶度', at('6.4', 3).xc.x, 0.54, 0.01); near('6.4 低密度聚乙烯结晶度', lab('ldpe').xc.x, 0.27, 0.01); }
+
+  title('第七单元引用的数值');
+  { const l = at('7.1', 1), P = l.lattice.pts, a = (h) => P.find((q) => q.p.ref.h.join('') === h).a / 10; near('7.1 由 111 线算出 a nm', a('111'), 0.3608, 5e-5); near('7.1 由 331 线算出 a nm', a('331'), 0.3614, 6e-5); near('7.1 外推值 nm', l.lattice.a / 10, 0.36148, 1.2e-5); }
+  { const l = at('7.2', 1); near('7.2 合金 111 的位置', pk(l, '111').x, 43.77, 0.01); near('7.2 铜 111 的位置', pk(ref('7.2', 1, 0), '111').x, 43.31, 0.01); near('7.2 镍 111 的位置', pk(ref('7.2', 1, 1), '111').x, 44.49, 0.01); const c = pk(ref('7.2', 2, 0), '331').x, n = pk(ref('7.2', 2, 1), '331').x; near('7.2 铜 331 的位置', c, 136.5, 0.05); near('7.2 镍 331 的位置', n, 144.7, 0.06); near('7.2 331 处相距', n - c, 8.2, 0.05); near('7.2 是 111 处的倍数', (n - c) / 1.18, 7, 0.3); near('7.2 合金的 a nm', l.lattice.a / 10, 0.35784, 2e-5); near('7.2 镍含量', (cu.cell[0] - l.lattice.a) / (cu.cell[0] - X.phase('ni').cell[0]), 0.4, 0.004); near('7.2 纯镍 a nm', X.phase('ni').cell[0] / 10, 0.35238, 1e-5); }
+  { const a = at('7.3', 1), b = at('7.3', 2), c = at('7.3', 3); near('7.3 2 µm 时的半高宽', pk(a, '111').w, 0.047, 0.001); near('7.3 20 nm 时的半高宽', pk(b, '111').w, 0.44, 0.01); near('7.3 20 nm 对应的层数', 200 / cu.d([1, 1, 1]), 96, 0.5); ok('7.3 面积不变', Math.abs(pk(a, '111').area / pk(b, '111').area - 1) < 0.03, num(pk(a, '111').area / pk(b, '111').area)); const w = pk(c, '111').w; near('7.3 纳米铜粉的半高宽', w, 0.536, 0.006); near('7.3 谢乐公式的尺寸 nm', c.wh.pts[0].D, 16, 0.5); near('7.3 仪器的宽度', c.wh.pts[0].wi, 0.046, 5e-4); near('7.3 1° 对应的尺寸 nm', (0.9 * 0.15406) / (RAD * Math.cos(21.65 * RAD)), 8.6, 0.06); }
+  { const [a, b, c] = [1, 2, 3].map((k) => at('7.4', k).wh); near('7.4 无应变时的晶粒 nm', a.D, 60, 1); ok('7.4 无应变时直线水平', a.e < 0.01, num(a.e)); near('7.4 粗晶粒时的应变 %', b.e, 0.22, 0.01); ok('7.4 粗晶粒时截距为零', !(b.D < 1000)); near('7.4 两者兼有时的晶粒 nm', c.D, 66, 3); near('7.4 两者兼有时的应变 %', c.e, 0.24, 0.01); near('7.4 单用 111 线的尺寸 nm', c.pts[0].D, 25, 0.5); }
+  { const [a, b, c] = [1, 2, 3].map((k) => at('7.5', k).stress), d = lab('peen').stress; near('7.5 无应力 MPa', a.sigma, 0, 1.5); near('7.5 喷丸 MPa', b.sigma, -419, 1.5); near('7.5 拉应力 MPa', c.sigma, 300, 1.5); ok('7.5 铜靶误差几十兆帕', d.err > 20 && d.err < 60, num(d.err)); near('7.5 铬靶 211 的位置', X.tth(X.phase('fe').d([2, 1, 1]), X.targets.Cr.am), 156, 0.6); }
+  { const a = at('7.6', 1), b = at('7.6', 2), g = lab('film', { r: 1 }), f = lab('film'); near('7.6 随机取向时 200 与 111 之比 %', pk(a, '200').I, 43, 1); ok('7.6 铝箔 200 最强，111 不到四分之一', pk(b, '200').I > 99.9 && pk(b, '111').I < 25, num(pk(b, '111').I)); near('7.6 {100} 极图中心', Math.max(...b.pole.L[0].y), 4.7, 0.1); near('7.6 无织构金粉的 200 %', pk(g, '200').I, 46, 0.5); near('7.6 镀金薄层的 200 %', pk(f, '200').I, 3, 0.5); }
+  R.done = true; log(`\n<b>${R.pass} 项通过，${R.fail.length} 项不符</b>${R.fail.length ? '：' + R.fail.join('；') : ''}`);
+})().catch((e) => { R.fail.push(String(e)); R.done = true; log('<span class="bad">' + e.stack + '</span>'); });
+</script>
+</html>
