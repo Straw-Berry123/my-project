@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>虚拟透射电镜 · 电子衍射与成像实验台</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23181b1d'/%3E%3Cg fill='%23a6f0a0'%3E%3Ccircle cx='16' cy='16' r='3.4'/%3E%3Ccircle cx='7' cy='11' r='2.1'/%3E%3Ccircle cx='25' cy='21' r='2.1'/%3E%3Ccircle cx='13' cy='6.5' r='1.7'/%3E%3Ccircle cx='19' cy='25.5' r='1.7'/%3E%3Ccircle cx='23' cy='10' r='1.4'/%3E%3Ccircle cx='9' cy='22' r='1.4'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="stylesheet" href="../shared/css/instrument.css">
+<link rel="stylesheet" href="../shared/css/course.css">
+<link rel="stylesheet" href="css/tem.css">
+</head>
+<body class="tem">
+<canvas id="gl" aria-hidden="true"></canvas>
+
+<div id="instrument">
+  <section id="chamber" aria-label="电镜三维视图：拖动旋转，滚轮缩放">
+    <svg id="leaders" aria-hidden="true"></svg>
+    <div id="labels" aria-hidden="true"></div>
+    <header id="nameplate"><h1>虚拟透射电镜</h1><p id="stageNote"></p></header>
+    <button type="button" id="bCourse" aria-haspopup="dialog" title="按教材顺序编排的微课"><svg viewBox="0 0 20 16" aria-hidden="true"><path d="M10 3.2C8.2 1.8 5.6 1.4 2 1.6v11.2c3.6-.2 6.2.2 8 1.6 1.8-1.4 4.4-1.8 8-1.6V1.6c-3.6-.2-6.2.2-8 1.6zm0 0v11.2"/></svg><span>教程</span></button>
+    <article id="card" hidden aria-live="polite"></article>
+    <div id="viewbar">
+      <div class="seg" id="views" role="group" aria-label="视角"></div>
+      <div class="seg" id="toggles" role="group" aria-label="显示选项"></div>
+    </div>
+    <div class="seg" id="tools"><button type="button" id="bAbout">模型与局限</button><button type="button" id="bSave">保存图像</button><button type="button" id="bReset">恢复初始</button></div>
+  </section>
+
+  <section id="monitor" aria-label="图像监视器">
+    <div id="keys">
+      <div class="keyset" id="modeKeys" role="radiogroup" aria-label="工作方式"></div>
+      <div class="keyset" id="apKeys" role="radiogroup" aria-label="物镜光阑"></div>
+    </div>
+    <div id="screen" tabindex="0" role="application" aria-label="模拟图像：拖动移动试样，滚轮改变视场，单击放置选区光阑；衍射方式下单击斑点放置物镜光阑">
+      <span class="tag left" id="tagL"></span><span class="tag right" id="tagR"></span><span class="tag low" id="tagQ"></span>
+      <canvas id="over" hidden></canvas><button type="button" id="bOver" aria-pressed="false" title="在像上标出硅原子列的真实位置" hidden>标出原子</button>
+    </div>
+    <div id="databar"></div>
+    <div id="scope"><button type="button" id="mini" title="切换到这一幅"><span id="miniT"></span></button><canvas id="scopeCanvas" role="img" aria-label="强度或传递函数曲线"></canvas></div>
+  </section>
+
+  <section id="console" aria-label="控制台">
+    <div class="bank" id="bankBeam"><h2>电子束</h2><div class="row"></div></div>
+    <div class="bank" id="bankSample"><h2>试样</h2><div class="row"></div></div>
+    <div class="bank" id="bankLens"><h2 id="lensT">物镜</h2><div class="row"></div></div>
+    <div class="bank" id="bankResult"><h2>图像质量</h2><div class="row"></div></div>
+  </section>
+</div>
+
+<div id="boot" role="status">
+  <div class="boot-in">
+    <svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="54"/><circle id="bootArc" cx="60" cy="60" r="54" pathLength="100"/><g class="v"><circle cx="60" cy="60" r="5"/><circle cx="38" cy="47" r="3"/><circle cx="82" cy="73" r="3"/><circle cx="51" cy="37" r="2.6"/><circle cx="69" cy="83" r="2.6"/><circle cx="78" cy="46" r="2.2"/><circle cx="42" cy="74" r="2.2"/></g></svg>
+    <p id="bootMsg">正在抽真空</p>
+  </div>
+</div>
+
+<dialog id="about" aria-labelledby="aboutTitle"></dialog>
+<dialog id="course" aria-labelledby="courseTitle"></dialog>
+
+<script src="../shared/js/gl.js"></script>
+<script src="../shared/js/sample.js"></script>
+<script src="../shared/js/shaders-render.js"></script>
+<script src="../shared/js/controls.js"></script>
+<script src="../shared/js/course.js"></script>
+<script src="js/physics.js"></script>
+<script src="js/specimens.js"></script>
+<script src="js/shaders-wave.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/shaders-scene.js"></script>
+<script src="js/scene.js"></script>
+<script src="js/plot.js"></script>
+<script src="js/course.js"></script>
+<script src="js/about.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
