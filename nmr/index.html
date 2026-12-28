@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>虚拟核磁共振波谱仪 · 氢谱与碳谱实验台</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23181b1d'/%3E%3Cpath d='M3 24h6.5c1.4 0 1.4-9 2.3-9s.9 9 2.2 9c1.4 0 1.2-18 2.3-18s.9 18 2.3 18c1.3 0 1.3-9 2.2-9s.9 9 2.3 9H29' fill='none' stroke='%236fe3e8' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../shared/css/instrument.css">
+<link rel="stylesheet" href="../shared/css/course.css">
+<link rel="stylesheet" href="css/nmr.css">
+</head>
+<body class="nmr">
+<canvas id="gl" aria-hidden="true"></canvas>
+
+<div id="instrument">
+  <section id="chamber" aria-label="波谱仪三维视图：拖动旋转，滚轮缩放">
+    <svg id="leaders" aria-hidden="true"></svg>
+    <div id="labels" aria-hidden="true"></div>
+    <header id="nameplate"><h1>虚拟核磁共振波谱仪</h1><p id="stageNote"></p></header>
+    <button type="button" id="bCourse" aria-haspopup="dialog" title="由浅入深的微课"><svg viewBox="0 0 20 16" aria-hidden="true"><path d="M10 3.2C8.2 1.8 5.6 1.4 2 1.6v11.2c3.6-.2 6.2.2 8 1.6 1.8-1.4 4.4-1.8 8-1.6V1.6c-3.6-.2-6.2.2-8 1.6zm0 0v11.2"/></svg><span>教程</span></button>
+    <article id="card" hidden aria-live="polite"></article>
+    <div id="viewbar">
+      <div class="seg" id="views" role="group" aria-label="视角"></div>
+      <div class="seg" id="toggles" role="group" aria-label="显示选项"></div>
+    </div>
+    <div class="seg" id="tools"><button type="button" id="bAbout">模型与局限</button><button type="button" id="bXy" title="把当前谱图导出为 JCAMP-DX 文件，常见的核磁处理软件都能打开">导出数据</button><button type="button" id="bSave">保存图像</button><button type="button" id="bReset">恢复初始</button></div>
+  </section>
+
+  <section id="monitor" aria-label="谱图工作站">
+    <div id="keys">
+      <div class="keyset" id="modeKeys" role="radiogroup" aria-label="屏幕内容"></div>
+      <div class="keyset push"><button type="button" id="bScan" title="重新采集并累加一遍（空格键）">采集</button><button type="button" id="bPin" title="把当前谱线留在屏幕上，与后来的谱线比较">留作对照</button></div>
+    </div>
+    <div id="screen" tabindex="0" role="application" aria-label="谱图：移动读数，单击选峰，滚轮缩放，Shift 加滚轮调高度，拖动平移，双击复原">
+      <canvas id="plot"></canvas>
+      <div id="proc"><b id="spTitle"></b><span class="seg" id="procKeys" role="group" aria-label="显示与处理"></span></div>
+      <div id="legend"></div>
+      <span class="tag low" id="tagQ"></span>
+    </div>
+    <div id="databar"><span id="dbA"></span><span id="dbC"></span><span class="sim">模拟谱图，非实验数据</span></div>
+    <div id="lower"><div id="tabs" role="tablist" aria-label="数据处理"></div><div id="pane"><canvas id="lwPlot"></canvas><div id="lwText"></div></div></div>
+  </section>
+
+  <section id="console" aria-label="控制台">
+    <div class="bank" id="bankSample"><h2>试样与磁体</h2><div class="row"></div></div>
+    <div class="bank" id="bankShim"><h2 id="shimT"></h2><div class="row"></div></div>
+    <div class="bank" id="bankAcq"><h2>采集</h2><div class="row"></div></div>
+    <div class="bank" id="bankResult"><h2>谱图质量</h2><div class="row"></div></div>
+  </section>
+</div>
+
+<div id="boot" role="status"><div class="boot-in">
+  <svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="54"/><circle id="bootArc" cx="60" cy="60" r="54" pathLength="100"/><ellipse class="ax" cx="60" cy="38" rx="22" ry="7"/><path class="ax" d="M60 98V26"/><path class="v" d="M60 88L82 38M74.5 42.6L82 38l.8 8.8"/></svg>
+  <p id="bootMsg">正在检查液氦液面</p>
+</div></div>
+
+<dialog id="about" aria-labelledby="aboutTitle"></dialog>
+<dialog id="cabinet" aria-labelledby="cabTitle"></dialog>
+<dialog id="course" aria-labelledby="courseTitle"></dialog>
+
+<script src="../shared/js/gl.js"></script>
+<script src="../shared/js/sample.js"></script>
+<script src="../shared/js/shaders-render.js"></script>
+<script src="../shared/js/controls.js"></script>
+<script src="../shared/js/course.js"></script>
+<script src="js/spin.js"></script>
+<script src="js/mol.js"></script>
+<script src="js/compounds.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/lab.js"></script>
+<script src="js/analysis.js"></script>
+<script src="js/shaders.js"></script>
+<script src="js/scene.js"></script>
+<script src="js/plot.js"></script>
+<script src="js/panes.js"></script>
+<script src="js/course.js"></script>
+<script src="js/about.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

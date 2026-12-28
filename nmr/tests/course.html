@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<title>微课自检</title>
+<style>body{background:#111;color:#ccc;font:13px/1.55 Consolas,"Microsoft YaHei UI",monospace;margin:16px}pre{white-space:pre-wrap;margin:0}b{color:#fff}.bad{color:#ff8a75}iframe{position:fixed;right:12px;bottom:12px;width:480px;height:300px;border:1px solid #333}</style>
+<pre id="log"></pre>
+<iframe src="../index.html" title="虚拟核磁共振波谱仪"></iframe>
+<script src="numbers.js"></script>
+<script>
+/* 微课自检：结构是否完整；每道动手题在操作之前不通过、照 sol 操作之后通过；讲解引用的数值是否与引擎算出的一致。
+ * 需经本地服务器打开。约两分钟，结果在 window.result。?only=5.2 只测一讲，?only=1,2 只测第一、二单元，?part=num 只核对数值 */
+const out = document.getElementById('log'), R = (window.result = { pass: 0, fail: [], done: false });
+const log = (h) => { out.insertAdjacentHTML('beforeend', h + '\n'); }, title = (t) => log(`\n<b>${t}</b>`);
+const ok = (t, c, d = '') => { c ? R.pass++ : R.fail.push(t); log(`${c ? '通过' : '<span class="bad">不符</span>'}  ${t}${d ? '  ' + d : ''}`); };
+const num = (v) => (Math.abs(v) >= 1000 ? v.toFixed(0) : +v.toPrecision(5)), near = (t, v, e, tol) => ok(t, Math.abs(v - e) <= tol, `讲解 ${e}，实测 ${num(v)}`);
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+(async () => {
+  const W = document.querySelector('iframe').contentWindow; while (!W.nmr) await wait(50); await W.nmr.run(3);
+  const { nmr, NMR: N } = W, { E } = nmr, C = nmr.course, q = new URLSearchParams(location.search), only = q.get('only'), D = new Set(['nuc', 'sample', 'off', 'sol', 'conc', 'T', 'B', 'probe', 'prog', 'fa', 'd1', 'ns', 'aq', 'sw', 'o1p', 'spin', 'lock', 'df', 'rg', 'irr', 'vd', 'd2o', 'z1', 'z2', 'xy']);
+  localStorage.removeItem('nmr.course.test'); C.key = 'nmr.course.test'; nmr.R.render = nmr.R.present = () => {}; // 不改动使用者的学习进度；停用三维渲染
+
+  title('结构');
+  const views = ['magnet', 'probe', 'bloch', 'molecule'], tabs = { H: ['peak', 'integ', 'mult', 'sys', 'relax', 'shim', 'vt', 'ref', 'guess'], C: ['peak', 'relax', 'shim', 'vt', 'ref', 'guess'], dept: ['type', 'relax', 'ref', 'guess'], fid: ['win', 'samp', 'shim'] }, bad = [], need = (l, c, t) => { if (!c) bad.push(`${l.id} ${t}`); };
+  for (const l of C.lessons) {
+    need(l, l.name && l.ask, '标题或提问'); need(l, l.steps.length === 3, '演示页数'); need(l, l.sum.length >= 3, '小结');
+    need(l, l.quiz.a.length >= 3 && l.quiz.k < l.quiz.a.length && l.quiz.why, '自测'); need(l, l.task.test && l.task.sol && l.task.done, '动手');
+    for (const s of [...l.steps, l.task]) { const m = s.mode || 'H'; need(l, s.title && s.text && tabs[m] && (!s.view || views.includes(s.view)) && (!s.tab || tabs[m].includes(s.tab)) && N.samples[s.set.sample] && Object.keys(s.set).every((k) => D.has(k)), `“${s.title}”`); if (s.sel) { const L = new N.Lab(s.set.sample); L.load({ ...s.set, nuc: m === 'C' || m === 'dept' ? 'C' : 'H' }); need(l, L.sites.some((g) => g.lab === s.sel), `“${s.title}”的 sel`); } }
+  }
+  ok('八个单元、三十九讲，各部分齐全', C.course.units.length === 8 && C.lessons.length === 39 && !bad.length, bad.join('；'));
+
+  if (q.get('part') !== 'num') {
+    title('动手题');
+    const now = () => W.performance.now(), until = async (f, max) => { const t = now(); while (!f() && now() - t < max) await nmr.run(3); W.nmrHold = true; return f(); };
+    for (const [i, l] of C.lessons.entries()) {
+      if (only && !only.split(',').some((k) => l.id === k || l.id.split('.')[0] === k)) continue;
+      C.go(i, 1 + l.steps.length); const n = C.now; await until(() => n.since && now() - n.since > 800 && !E.busy, 12000); const early = n.ok; l.task.sol(nmr); const good = await until(() => n.ok, 12000);
+      ok(`${l.id} ${l.name}`, !early && good, early ? '未操作就已通过' : good ? '' : '照答案操作后没有通过'); C.go(i, 2 + l.steps.length); C.answer(l.quiz.k);
+    }
+    if (!only) ok('答题后记为已学', C.learnt.size === 39); C.end(); localStorage.removeItem('nmr.course.test');
+  }
+  if (!only && q.get('part') !== 'task') { await wait(30); NUMBERS(N, N.course, { title, ok, near }); }
+  R.done = true; title(`共 ${R.pass + R.fail.length} 项，${R.fail.length ? `${R.fail.length} 项不符` : '全部通过'}`);
+})();
+</script>
+</html>
